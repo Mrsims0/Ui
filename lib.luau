@@ -1,14 +1,12 @@
---[[
-    Millionware UI Library for Roblox (Luau)
-    1:1 Port from C++ ImGui / Slate Implementation
-    Supports Roblox GUI + Drawing API environment
-]]
-
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
+local TextService = game:GetService("TextService")
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
 local CoreGui = game:GetService("CoreGui")
 local Players = game:GetService("Players")
+local Stats = game:GetService("Stats")
 
 local LocalPlayer = Players.LocalPlayer
 
@@ -27,7 +25,7 @@ local Library = {
     FontBold = Enum.Font.SourceSansBold,
     Themes = {
         Default = {
-            Scheme = Color3.fromRGB(202, 115, 132), -- #CA7384 Rose pink
+            Scheme = Color3.fromRGB(202, 115, 132),
             Text = Color3.fromRGB(234, 234, 234),
             TextDim = Color3.fromRGB(160, 160, 160),
             TextDisabled = Color3.fromRGB(100, 100, 100),
@@ -43,7 +41,7 @@ local Library = {
             SeparatorTransparency = 0.96,
         },
         Emerald = {
-            Scheme = Color3.fromRGB(46, 204, 113), -- Vivid Emerald
+            Scheme = Color3.fromRGB(46, 204, 113),
             Text = Color3.fromRGB(234, 234, 234),
             TextDim = Color3.fromRGB(160, 160, 160),
             TextDisabled = Color3.fromRGB(100, 100, 100),
@@ -59,7 +57,7 @@ local Library = {
             SeparatorTransparency = 0.96,
         },
         Amethyst = {
-            Scheme = Color3.fromRGB(165, 94, 234), -- Royal Violet/Amethyst
+            Scheme = Color3.fromRGB(165, 94, 234),
             Text = Color3.fromRGB(234, 234, 234),
             TextDim = Color3.fromRGB(160, 160, 160),
             TextDisabled = Color3.fromRGB(100, 100, 100),
@@ -75,7 +73,7 @@ local Library = {
             SeparatorTransparency = 0.96,
         },
         Azure = {
-            Scheme = Color3.fromRGB(59, 130, 246), -- Electric Blue/Azure
+            Scheme = Color3.fromRGB(59, 130, 246),
             Text = Color3.fromRGB(234, 234, 234),
             TextDim = Color3.fromRGB(160, 160, 160),
             TextDisabled = Color3.fromRGB(100, 100, 100),
@@ -92,31 +90,68 @@ local Library = {
         },
     },
     CurrentTheme = nil,
+    CurrentThemeName = "Default",
     ScreenGui = nil,
     Popups = nil,
+    ThemeListeners = {},
 }
 Library.CurrentTheme = Library.Themes.Default
 
-function Library:SetTheme(themeName)
-    local theme = Library.Themes[themeName]
-    if not theme then return end
-    Library.CurrentTheme = theme
+local function registerThemeListener(fn)
+    table.insert(Library.ThemeListeners, fn)
+end
 
-    if Library.ScreenGui then
-        for _, desc in ipairs(Library.ScreenGui:GetDescendants()) do
-            if desc:IsA("Frame") or desc:IsA("ScrollingFrame") or desc:IsA("TextButton") then
-                if desc.Name == "MainWindow" or desc.Name == "VisualPreviewWindow" or string.find(desc.Name, "_SubGui$") then
-                    desc.BackgroundColor3 = theme.MainBg
-                    desc.BorderColor3 = theme.Border
-                elseif desc.Name == "Content" or desc.Name == "CharacterViewport" or string.find(desc.Name, "_SubtabsBar$") then
-                    desc.BackgroundColor3 = theme.ChildBg
-                    desc.BorderColor3 = theme.Border
-                elseif desc.Name == "Box" and desc.Parent and desc.Parent.Name == "BoxOutline" then
-                    desc.BorderColor3 = theme.Scheme
-                elseif desc.Name == "ActiveIndicator" or (desc.Name == "Fill" and desc.Parent and desc.Parent.Name == "Track") then
-                    desc.BackgroundColor3 = theme.Scheme
-                end
-            end
+local function cloneAndMergeTheme(themeTable)
+    local merged = {}
+    for k, v in pairs(Library.Themes.Default) do
+        merged[k] = v
+    end
+    for k, v in pairs(themeTable) do
+        merged[k] = v
+    end
+    return merged
+end
+
+function Library:AddTheme(themeName, themeTable)
+    if type(themeName) ~= "string" or type(themeTable) ~= "table" then
+        return
+    end
+    Library.Themes[themeName] = cloneAndMergeTheme(themeTable)
+    return Library.Themes[themeName]
+end
+
+function Library:GetThemes()
+    local names = {}
+    for name in pairs(Library.Themes) do
+        table.insert(names, name)
+    end
+    table.sort(names)
+    return names
+end
+
+function Library:GetTheme()
+    return Library.CurrentTheme, Library.CurrentThemeName
+end
+
+function Library:SetTheme(themeInput)
+    local theme
+    local themeName = Library.CurrentThemeName
+    if type(themeInput) == "string" then
+        theme = Library.Themes[themeInput]
+        themeName = themeInput
+    elseif type(themeInput) == "table" then
+        theme = cloneAndMergeTheme(themeInput)
+        themeName = "Custom"
+    end
+    if not theme then return end
+
+    Library.CurrentTheme = theme
+    Library.CurrentThemeName = themeName
+
+    for i = #Library.ThemeListeners, 1, -1 do
+        local ok = pcall(Library.ThemeListeners[i], theme)
+        if not ok then
+            table.remove(Library.ThemeListeners, i)
         end
     end
 end
@@ -127,7 +162,7 @@ function Library:SetFont(regular, bold)
     if Library.ScreenGui then
         for _, desc in ipairs(Library.ScreenGui:GetDescendants()) do
             if desc:IsA("TextLabel") or desc:IsA("TextButton") or desc:IsA("TextBox") then
-                if desc.Font == Enum.Font.SourceSansBold or desc.Font == Library.FontBold then
+                if desc:GetAttribute("FontWeight") == "Bold" or desc.Font == Enum.Font.SourceSansBold or desc.Font == Library.FontBold then
                     desc.Font = Library.FontBold
                 else
                     desc.Font = Library.Font
@@ -173,12 +208,23 @@ local function tween(object, info, properties)
     return tw
 end
 
--- Custom Draggable
-local function makeDraggable(topbar, main)
+local function isMouseOver(guiObj)
+    if not guiObj or not guiObj.Visible then return false end
+    local absPos = guiObj.AbsolutePosition
+    local absSize = guiObj.AbsoluteSize
+    local mousePos = UserInputService:GetMouseLocation()
+    local inset = GuiService:GetGuiInset()
+    local mx = mousePos.X - inset.X
+    local my = mousePos.Y - inset.Y
+    return mx >= absPos.X and mx <= absPos.X + absSize.X and my >= absPos.Y and my <= absPos.Y + absSize.Y
+end
+
+local function makeDraggable(topbar, main, canDragFn)
     local dragging = false
     local dragInput, dragStart, startPos
 
     topbar.InputBegan:Connect(function(input)
+        if canDragFn and not canDragFn() then return end
         if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
             dragStart = input.Position
@@ -200,6 +246,10 @@ local function makeDraggable(topbar, main)
 
     UserInputService.InputChanged:Connect(function(input)
         if input == dragInput and dragging then
+            if canDragFn and not canDragFn() then
+                dragging = false
+                return
+            end
             local delta = input.Position - dragStart
             main.Position = UDim2.new(
                 startPos.X.Scale,
@@ -211,15 +261,9 @@ local function makeDraggable(topbar, main)
     end)
 end
 
-function Library:CreateWindow(config)
-    config = config or {}
-    local Title = config.Title or "millionware"
-    local Logo = config.Logo or config.LogoId or ""
-    local Size = config.Size or Vector2.new(740, 532)
-
-    -- Cleanup existing if any
-    if Library.ScreenGui then
-        Library.ScreenGui:Destroy()
+local function ensureScreenGui()
+    if Library.ScreenGui and Library.ScreenGui.Parent then
+        return Library.ScreenGui
     end
 
     local ScreenGui = Instance.new("ScreenGui")
@@ -229,7 +273,6 @@ function Library:CreateWindow(config)
     ScreenGui.Parent = getGuiParent()
     Library.ScreenGui = ScreenGui
 
-    -- Popups holder for dropdowns and colorpickers (Top ZIndex)
     local Popups = Instance.new("Frame")
     Popups.Name = "Popups"
     Popups.BackgroundTransparency = 1
@@ -238,19 +281,380 @@ function Library:CreateWindow(config)
     Popups.Parent = ScreenGui
     Library.Popups = Popups
 
-    -- Main Container Window (740x532 exact)
+    return ScreenGui
+end
+
+local function resolveWatermarkPlacement(position, offset)
+    if typeof(position) == "UDim2" then
+        return Vector2.new(0, 0), position
+    end
+
+    local posName = string.lower(tostring(position or "TopRight")):gsub("%s+", "")
+    local ox = offset and offset.X or 12
+    local oy = offset and offset.Y or 12
+
+    if posName == "topleft" then
+        return Vector2.new(0, 0), UDim2.new(0, ox, 0, oy)
+    elseif posName == "topcenter" or posName == "centertop" then
+        return Vector2.new(0.5, 0), UDim2.new(0.5, offset and offset.X or 0, 0, oy)
+    elseif posName == "topright" then
+        return Vector2.new(1, 0), UDim2.new(1, -ox, 0, oy)
+    elseif posName == "bottomleft" then
+        return Vector2.new(0, 1), UDim2.new(0, ox, 1, -oy)
+    elseif posName == "bottomcenter" or posName == "centerbottom" then
+        return Vector2.new(0.5, 1), UDim2.new(0.5, offset and offset.X or 0, 1, -oy)
+    elseif posName == "bottomright" then
+        return Vector2.new(1, 1), UDim2.new(1, -ox, 1, -oy)
+    elseif posName == "center" or posName == "middle" then
+        return Vector2.new(0.5, 0.5), UDim2.new(0.5, offset and offset.X or 0, 0.5, offset and offset.Y or 0)
+    elseif posName == "leftcenter" or posName == "centerleft" then
+        return Vector2.new(0, 0.5), UDim2.new(0, ox, 0.5, offset and offset.Y or 0)
+    elseif posName == "rightcenter" or posName == "centerright" then
+        return Vector2.new(1, 0.5), UDim2.new(1, -ox, 0.5, offset and offset.Y or 0)
+    end
+
+    return Vector2.new(1, 0), UDim2.new(1, -ox, 0, oy)
+end
+
+function Library:CreateWatermark(cfg, titleProvider)
+    cfg = cfg or {}
+    local ScreenGui = ensureScreenGui()
+
+    local currentText = cfg.Text or "millionware"
+    local currentFormat = cfg.Format or currentText
+    local autoSize = cfg.AutoSize ~= false
+    local customSize = cfg.Size or Vector2.new(220, 24)
+    local padding = cfg.Padding or 16
+    local fontSize = cfg.FontSize or 13
+    local draggable = cfg.Draggable ~= false
+    local accentSide = cfg.AccentSide or "Top"
+    local accentThickness = cfg.AccentThickness or 2
+    local autoUpdate = cfg.AutoUpdate
+    if autoUpdate == nil then
+        autoUpdate = string.find(currentFormat, "{") ~= nil
+    end
+    local updateInterval = cfg.Interval or 0.5
+    local currentPos = cfg.Position or "TopRight"
+    local currentOffset = cfg.Offset
+
+    local WatermarkFrame = Instance.new("Frame")
+    WatermarkFrame.Name = "WatermarkWindow"
+    WatermarkFrame.BackgroundColor3 = Library.CurrentTheme.MainBg
+    WatermarkFrame.BorderSizePixel = 1
+    WatermarkFrame.BorderColor3 = Library.CurrentTheme.Border
+    WatermarkFrame.Active = true
+    WatermarkFrame.Visible = cfg.Visible ~= false
+    WatermarkFrame.ZIndex = 90
+    WatermarkFrame.Parent = ScreenGui
+
+    local InnerBg = Instance.new("Frame")
+    InnerBg.Name = "InnerBg"
+    InnerBg.Size = UDim2.new(1, -2, 1, -2)
+    InnerBg.Position = UDim2.new(0, 1, 0, 1)
+    InnerBg.BackgroundColor3 = Library.CurrentTheme.ChildBg
+    InnerBg.BorderSizePixel = 0
+    InnerBg.ZIndex = 91
+    InnerBg.Parent = WatermarkFrame
+
+    local TopShine = Instance.new("Frame")
+    TopShine.Name = "TopShine"
+    TopShine.Size = UDim2.new(1, 0, 1, 0)
+    TopShine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    TopShine.BorderSizePixel = 0
+    TopShine.ZIndex = 92
+    TopShine.Parent = InnerBg
+
+    local ShineGrad = Instance.new("UIGradient")
+    ShineGrad.Rotation = 90
+    ShineGrad.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.96),
+        NumberSequenceKeypoint.new(1, 1)
+    })
+    ShineGrad.Parent = TopShine
+
+    local AccentBar = Instance.new("Frame")
+    AccentBar.Name = "AccentBar"
+    AccentBar.BackgroundColor3 = Library.CurrentTheme.Scheme
+    AccentBar.BorderSizePixel = 0
+    AccentBar.ZIndex = 94
+    AccentBar.Parent = WatermarkFrame
+
+    local WatermarkLabel = Instance.new("TextLabel")
+    WatermarkLabel.Name = "Label"
+    WatermarkLabel.Size = UDim2.new(1, -12, 1, 0)
+    WatermarkLabel.Position = UDim2.new(0, 6, 0, 0)
+    WatermarkLabel.BackgroundTransparency = 1
+    WatermarkLabel.Font = Library.Font
+    WatermarkLabel.TextSize = fontSize
+    WatermarkLabel.TextColor3 = Library.CurrentTheme.Text
+    WatermarkLabel.TextXAlignment = Enum.TextXAlignment.Center
+    WatermarkLabel.Text = currentText
+    WatermarkLabel.ZIndex = 93
+    WatermarkLabel.Parent = InnerBg
+
+    makeDraggable(WatermarkFrame, WatermarkFrame, function()
+        return draggable
+    end)
+
+    local function applyAccentLayout()
+        local side = string.lower(tostring(accentSide or "Top"))
+        if side == "none" then
+            AccentBar.Visible = false
+            WatermarkLabel.Position = UDim2.new(0, 6, 0, 0)
+            WatermarkLabel.Size = UDim2.new(1, -12, 1, 0)
+        elseif side == "left" then
+            AccentBar.Visible = true
+            AccentBar.Size = UDim2.new(0, accentThickness, 1, 0)
+            AccentBar.Position = UDim2.new(0, 0, 0, 0)
+            WatermarkLabel.Position = UDim2.new(0, 6 + accentThickness, 0, 0)
+            WatermarkLabel.Size = UDim2.new(1, -(12 + accentThickness), 1, 0)
+        elseif side == "bottom" then
+            AccentBar.Visible = true
+            AccentBar.Size = UDim2.new(1, 0, 0, accentThickness)
+            AccentBar.Position = UDim2.new(0, 0, 1, -accentThickness)
+            WatermarkLabel.Position = UDim2.new(0, 6, 0, 0)
+            WatermarkLabel.Size = UDim2.new(1, -12, 1, -accentThickness)
+        else
+            AccentBar.Visible = true
+            AccentBar.Size = UDim2.new(1, 0, 0, accentThickness)
+            AccentBar.Position = UDim2.new(0, 0, 0, 0)
+            WatermarkLabel.Position = UDim2.new(0, 6, 0, accentThickness)
+            WatermarkLabel.Size = UDim2.new(1, -12, 1, -accentThickness)
+        end
+    end
+
+    local function applySizing()
+        if autoSize then
+            local bounds = TextService:GetTextSize(WatermarkLabel.Text, fontSize, WatermarkLabel.Font, Vector2.new(2000, 100))
+            local w = math.max(60, math.ceil(bounds.X) + padding + (string.lower(tostring(accentSide)) == "left" and accentThickness or 0))
+            local h = math.max(20, math.ceil(bounds.Y) + 10)
+            WatermarkFrame.Size = UDim2.new(0, w, 0, h)
+        else
+            WatermarkFrame.Size = UDim2.new(0, customSize.X, 0, customSize.Y)
+        end
+    end
+
+    local function applyPlacement()
+        local anchor, udimPos = resolveWatermarkPlacement(currentPos, currentOffset)
+        WatermarkFrame.AnchorPoint = anchor
+        WatermarkFrame.Position = udimPos
+    end
+
+    applyAccentLayout()
+    applySizing()
+    applyPlacement()
+
+    registerThemeListener(function(theme)
+        if not WatermarkFrame or not WatermarkFrame.Parent then
+            error("destroyed")
+        end
+        WatermarkFrame.BackgroundColor3 = theme.MainBg
+        WatermarkFrame.BorderColor3 = theme.Border
+        InnerBg.BackgroundColor3 = theme.ChildBg
+        AccentBar.BackgroundColor3 = theme.Scheme
+        WatermarkLabel.TextColor3 = theme.Text
+    end)
+
+    local lastFps = 60
+    local frames = 0
+    local accum = 0
+    local destroyed = false
+
+    local function formatWatermarkText(fmt)
+        local titleStr = type(titleProvider) == "function" and titleProvider() or "millionware"
+        local ping = 0
+        pcall(function()
+            ping = math.floor(Stats.Network.ServerStatsItem["Data Ping"]:GetValue())
+        end)
+        local timeStr = os.date("%H:%M:%S")
+        local userStr = LocalPlayer and LocalPlayer.Name or "Player"
+        local dispStr = LocalPlayer and LocalPlayer.DisplayName or "Player"
+
+        local out = tostring(fmt)
+        out = out:gsub("{title}", tostring(titleStr))
+        out = out:gsub("{fps}", tostring(lastFps))
+        out = out:gsub("{ping}", tostring(ping))
+        out = out:gsub("{time}", tostring(timeStr))
+        out = out:gsub("{user}", tostring(userStr))
+        out = out:gsub("{displayname}", tostring(dispStr))
+        return out
+    end
+
+    local renderConn
+    renderConn = RunService.RenderStepped:Connect(function(dt)
+        if destroyed or not WatermarkFrame.Parent then
+            if renderConn then renderConn:Disconnect() end
+            return
+        end
+        frames += 1
+        accum += dt
+        if accum >= updateInterval then
+            lastFps = math.max(1, math.floor(frames / accum + 0.5))
+            frames = 0
+            accum = 0
+            if autoUpdate and WatermarkFrame.Visible then
+                local rendered = formatWatermarkText(currentFormat)
+                currentText = rendered
+                WatermarkLabel.Text = rendered
+                applySizing()
+            end
+        end
+    end)
+
+    local WatermarkObj = {
+        Frame = WatermarkFrame,
+        Label = WatermarkLabel,
+        AccentBar = AccentBar,
+    }
+
+    function WatermarkObj:SetText(text)
+        currentText = tostring(text or "")
+        currentFormat = currentText
+        if autoUpdate and string.find(currentFormat, "{") then
+            WatermarkLabel.Text = formatWatermarkText(currentFormat)
+        else
+            WatermarkLabel.Text = currentText
+        end
+        applySizing()
+    end
+
+    function WatermarkObj:GetText()
+        return WatermarkLabel.Text
+    end
+
+    function WatermarkObj:SetFormat(fmt)
+        currentFormat = tostring(fmt or "")
+        if autoUpdate then
+            WatermarkLabel.Text = formatWatermarkText(currentFormat)
+        else
+            WatermarkLabel.Text = currentFormat
+        end
+        applySizing()
+    end
+
+    function WatermarkObj:SetPosition(position, offset)
+        currentPos = position or currentPos
+        if offset ~= nil then
+            currentOffset = offset
+        elseif typeof(position) == "string" then
+            currentOffset = nil
+        end
+        applyPlacement()
+    end
+
+    function WatermarkObj:GetPosition()
+        return WatermarkFrame.Position, WatermarkFrame.AnchorPoint
+    end
+
+    function WatermarkObj:SetVisible(vis)
+        WatermarkFrame.Visible = vis == true
+    end
+
+    function WatermarkObj:GetVisible()
+        return WatermarkFrame.Visible
+    end
+
+    function WatermarkObj:SetSize(size)
+        if typeof(size) == "Vector2" then
+            customSize = size
+            autoSize = false
+            applySizing()
+        end
+    end
+
+    function WatermarkObj:SetAutoSize(enabled)
+        autoSize = enabled == true
+        applySizing()
+    end
+
+    function WatermarkObj:SetPadding(pad)
+        if type(pad) == "number" then
+            padding = pad
+            applySizing()
+        end
+    end
+
+    function WatermarkObj:SetDraggable(enabled)
+        draggable = enabled == true
+    end
+
+    function WatermarkObj:SetAccentSide(side, thickness)
+        accentSide = side or accentSide
+        if type(thickness) == "number" then
+            accentThickness = thickness
+        end
+        applyAccentLayout()
+        applySizing()
+    end
+
+    function WatermarkObj:SetFontSize(size)
+        if type(size) == "number" then
+            fontSize = size
+            WatermarkLabel.TextSize = size
+            applySizing()
+        end
+    end
+
+    function WatermarkObj:SetAutoUpdate(enabled, fmt, interval)
+        autoUpdate = enabled == true
+        if fmt ~= nil then
+            currentFormat = tostring(fmt)
+        end
+        if type(interval) == "number" and interval > 0.05 then
+            updateInterval = interval
+        end
+        if autoUpdate then
+            WatermarkLabel.Text = formatWatermarkText(currentFormat)
+        else
+            WatermarkLabel.Text = currentFormat
+        end
+        applySizing()
+    end
+
+    function WatermarkObj:Destroy()
+        destroyed = true
+        if renderConn then renderConn:Disconnect() end
+        if WatermarkFrame then WatermarkFrame:Destroy() end
+    end
+
+    if autoUpdate then
+        WatermarkLabel.Text = formatWatermarkText(currentFormat)
+        applySizing()
+    end
+
+    return WatermarkObj
+end
+
+function Library:CreateWindow(config)
+    config = config or {}
+    local Title = config.Title or "millionware"
+    local Logo = config.Logo or config.LogoId or ""
+    local Size = config.Size or Vector2.new(740, 532)
+    local ToggleKeys = config.ToggleKeys or (config.ToggleKey and { config.ToggleKey }) or { Enum.KeyCode.Insert, Enum.KeyCode.RightControl }
+
+    if Library.ScreenGui then
+        Library.ScreenGui:Destroy()
+        Library.ScreenGui = nil
+        Library.Popups = nil
+    end
+
+    table.clear(Library.ThemeListeners)
+
+    local ScreenGui = ensureScreenGui()
+    local Popups = Library.Popups
+
     local Main = Instance.new("Frame")
     Main.Name = "MainWindow"
     Main.Size = UDim2.new(0, Size.X, 0, Size.Y)
-    Main.Position = UDim2.new(0.5, -Size.X / 2, 0.5, -Size.Y / 2)
+    Main.Position = config.Position or UDim2.new(0.5, -Size.X / 2, 0.5, -Size.Y / 2)
     Main.BackgroundColor3 = Library.CurrentTheme.MainBg
     Main.BorderSizePixel = 1
     Main.BorderColor3 = Library.CurrentTheme.Border
     Main.Active = true
     Main.ClipsDescendants = false
+    Main.Visible = config.Visible ~= false
     Main.Parent = ScreenGui
 
-    -- Top 31px gradient shine (1:1 from C++)
     local WindowGradient = Instance.new("Frame")
     WindowGradient.Name = "TopShine"
     WindowGradient.Size = UDim2.new(1, 0, 0, 31)
@@ -267,7 +671,6 @@ function Library:CreateWindow(config)
     })
     UIGrad.Parent = WindowGradient
 
-    -- Drag Handle on topbar
     local DragBar = Instance.new("Frame")
     DragBar.Name = "DragBar"
     DragBar.Size = UDim2.new(1, 0, 0, 31)
@@ -276,15 +679,16 @@ function Library:CreateWindow(config)
     DragBar.Parent = Main
     makeDraggable(DragBar, Main)
 
-    -- Topbar Search Input
+    local SearchWidth = config.SearchWidth or 170
     local SearchContainer = Instance.new("Frame")
     SearchContainer.Name = "SearchContainer"
-    SearchContainer.Size = UDim2.new(0, 160, 0, 20)
-    SearchContainer.Position = UDim2.new(1, -170, 0, 5)
+    SearchContainer.Size = UDim2.new(0, SearchWidth, 0, 20)
+    SearchContainer.Position = UDim2.new(1, -(SearchWidth + 10), 0, 5)
     SearchContainer.BackgroundColor3 = Library.CurrentTheme.WidgetBg
     SearchContainer.BorderSizePixel = 1
     SearchContainer.BorderColor3 = Library.CurrentTheme.Border
     SearchContainer.ZIndex = 6
+    SearchContainer.Visible = config.ShowSearch ~= false
     SearchContainer.Parent = Main
 
     local SearchBox = Instance.new("TextBox")
@@ -292,7 +696,7 @@ function Library:CreateWindow(config)
     SearchBox.Size = UDim2.new(1, -12, 1, 0)
     SearchBox.Position = UDim2.new(0, 6, 0, 0)
     SearchBox.BackgroundTransparency = 1
-    SearchBox.PlaceholderText = "Search features..."
+    SearchBox.PlaceholderText = config.SearchPlaceholder or "Search features..."
     SearchBox.PlaceholderColor3 = Library.CurrentTheme.TextDisabled
     SearchBox.Text = ""
     SearchBox.TextColor3 = Library.CurrentTheme.Text
@@ -303,37 +707,50 @@ function Library:CreateWindow(config)
     SearchBox.ZIndex = 7
     SearchBox.Parent = SearchContainer
 
+    local SearchPopupWidth = math.max(290, SearchWidth + 100)
+    local SearchResultsPopup = Instance.new("Frame")
+    SearchResultsPopup.Name = "SearchResultsPopup"
+    SearchResultsPopup.Size = UDim2.new(0, SearchPopupWidth, 0, 0)
+    SearchResultsPopup.BackgroundColor3 = Library.CurrentTheme.ChildBg
+    SearchResultsPopup.BorderSizePixel = 1
+    SearchResultsPopup.BorderColor3 = Library.CurrentTheme.Border
+    SearchResultsPopup.Visible = false
+    SearchResultsPopup.ZIndex = 130
+    SearchResultsPopup.Parent = Popups
+
+    local SearchHeader = Instance.new("TextLabel")
+    SearchHeader.Name = "SearchHeader"
+    SearchHeader.Size = UDim2.new(1, -12, 0, 18)
+    SearchHeader.Position = UDim2.new(0, 6, 0, 2)
+    SearchHeader.BackgroundTransparency = 1
+    SearchHeader.Text = "Search Results"
+    SearchHeader.Font = Library.FontBold
+    SearchHeader:SetAttribute("FontWeight", "Bold")
+    SearchHeader.TextSize = 11
+    SearchHeader.TextColor3 = Library.CurrentTheme.TextDim
+    SearchHeader.TextXAlignment = Enum.TextXAlignment.Left
+    SearchHeader.ZIndex = 131
+    SearchHeader.Parent = SearchResultsPopup
+
+    local SearchScroll = Instance.new("ScrollingFrame")
+    SearchScroll.Name = "SearchScroll"
+    SearchScroll.Size = UDim2.new(1, -8, 1, -24)
+    SearchScroll.Position = UDim2.new(0, 4, 0, 20)
+    SearchScroll.BackgroundTransparency = 1
+    SearchScroll.BorderSizePixel = 0
+    SearchScroll.ScrollBarThickness = 2
+    SearchScroll.ScrollBarImageColor3 = Library.CurrentTheme.Scheme
+    SearchScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+    SearchScroll.ZIndex = 131
+    SearchScroll.Parent = SearchResultsPopup
+
+    local SearchLayout = Instance.new("UIListLayout")
+    SearchLayout.SortOrder = Enum.SortOrder.LayoutOrder
+    SearchLayout.Padding = UDim.new(0, 2)
+    SearchLayout.Parent = SearchScroll
+
     local allRegisteredWidgets = {}
-    local function performSearch(query)
-        query = string.lower(string.gsub(query or "", "^%s*(.-)%s*$", "%1"))
-        for _, w in ipairs(allRegisteredWidgets) do
-            if w.Frame and w.Name then
-                if query == "" then
-                    w.Frame.Visible = true
-                else
-                    local wName = string.lower(w.Name)
-                    -- Matches items that start with the query, or any word within the title starting with query
-                    local startsWith = string.sub(wName, 1, #query) == query
-                    if not startsWith then
-                        -- Check each word start (e.g. "per weapon settings" matching "weapon")
-                        for word in string.gmatch(wName, "%S+") do
-                            if string.sub(word, 1, #query) == query then
-                                startsWith = true
-                                break
-                            end
-                        end
-                    end
-                    w.Frame.Visible = startsWith
-                end
-            end
-        end
-    end
 
-    SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
-        performSearch(SearchBox.Text)
-    end)
-
-    -- Inner Container: 720 x 491 at (10, 31)
     local ContentHolder = Instance.new("Frame")
     ContentHolder.Name = "ContentHolder"
     ContentHolder.Size = UDim2.new(0, Size.X - 20, 0, Size.Y - 41)
@@ -344,11 +761,10 @@ function Library:CreateWindow(config)
     local SidebarWidth = config.SidebarWidth or 140
     local SubtabsHeight = config.SubtabsHeight or 22
     local SubtabsOffset = config.SubtabsOffset or Vector2.new(0, 0)
-    local MainAreaOffset = config.MainAreaOffset or Vector2.new(143, 0)
+    local MainAreaOffset = config.MainAreaOffset or Vector2.new(SidebarWidth + 3, 0)
     local LogoPosition = config.LogoPosition or UDim2.new(0, 18, 0, 8)
     local LogoRotation = config.LogoRotation or 0
 
-    -- Left Sidebar (width 140 or configured)
     local Sidebar = Instance.new("Frame")
     Sidebar.Name = "Sidebar"
     Sidebar.Size = UDim2.new(0, SidebarWidth, 1, 0)
@@ -356,7 +772,6 @@ function Library:CreateWindow(config)
     Sidebar.BorderSizePixel = 0
     Sidebar.Parent = ContentHolder
 
-    -- Logo Area
     local LogoHolder = Instance.new("Frame")
     LogoHolder.Name = "LogoHolder"
     LogoHolder.Size = UDim2.new(1, 0, 0, 68)
@@ -370,60 +785,73 @@ function Library:CreateWindow(config)
     LogoImage.Rotation = LogoRotation
     LogoImage.BackgroundTransparency = 1
     LogoImage.ScaleType = Enum.ScaleType.Fit
-
-    if Logo and Logo ~= "" then
-        local logoStr = tostring(Logo)
-        -- Support executor filesystem workspace PNG/images (e.g. "millionware.png" or "workspace/millionware.png")
-        if typeof(getcustomasset) == "function" and (string.find(logoStr:lower(), "%.png$") or string.find(logoStr:lower(), "%.jpg$") or string.find(logoStr:lower(), "%.jpeg$")) then
-            local customAsset
-            pcall(function()
-                customAsset = getcustomasset(logoStr)
-            end)
-            if customAsset then
-                LogoImage.Image = customAsset
-            else
-                LogoImage.Image = logoStr
-            end
-        elseif string.find(logoStr, "rbxasset") or string.find(logoStr, "%d+") or string.find(logoStr, "http") then
-            LogoImage.Image = logoStr
-        else
-            local LogoText = Instance.new("TextLabel")
-            LogoText.Text = logoStr
-            LogoText.Font = Enum.Font.SourceSansBold
-            LogoText.TextSize = 22
-            LogoText.TextColor3 = Color3.fromRGB(240, 240, 240)
-            LogoText.Size = UDim2.new(1, 0, 1, 0)
-            LogoText.BackgroundTransparency = 1
-            LogoText.TextXAlignment = Enum.TextXAlignment.Left
-            LogoText.TextTruncate = Enum.TextTruncate.AtEnd
-            LogoText.Parent = LogoImage
-        end
-    else
-        -- 1-1 MW$ vector-style typography
-        local MWText = Instance.new("TextLabel")
-        MWText.Text = "MW"
-        MWText.Font = Enum.Font.SourceSansBold
-        MWText.TextSize = 34
-        MWText.TextColor3 = Color3.fromRGB(240, 240, 240)
-        MWText.Position = UDim2.new(0, 4, 0, 4)
-        MWText.Size = UDim2.new(0, 60, 0, 36)
-        MWText.BackgroundTransparency = 1
-        MWText.TextXAlignment = Enum.TextXAlignment.Left
-        MWText.Parent = LogoImage
-
-        local Dollar = Instance.new("TextLabel")
-        Dollar.Text = "$"
-        Dollar.Font = Enum.Font.SourceSansBold
-        Dollar.TextSize = 19
-        Dollar.TextColor3 = Library.CurrentTheme.Scheme
-        Dollar.Position = UDim2.new(0, 62, 0, 2)
-        Dollar.Size = UDim2.new(0, 16, 0, 18)
-        Dollar.BackgroundTransparency = 1
-        Dollar.Parent = LogoImage
-    end
     LogoImage.Parent = LogoHolder
 
-    -- Sidebar Tabs list
+    local LogoTextMain = nil
+    local LogoTextAccent = nil
+
+    local function applyLogo(logoVal, mainText, accentText)
+        for _, ch in ipairs(LogoImage:GetChildren()) do
+            ch:Destroy()
+        end
+        LogoTextMain = nil
+        LogoTextAccent = nil
+        LogoImage.Image = ""
+
+        if logoVal and logoVal ~= "" then
+            local logoStr = tostring(logoVal)
+            if typeof(getcustomasset) == "function" and (string.find(logoStr:lower(), "%.png$") or string.find(logoStr:lower(), "%.jpg$") or string.find(logoStr:lower(), "%.jpeg$")) then
+                local customAsset
+                pcall(function()
+                    customAsset = getcustomasset(logoStr)
+                end)
+                LogoImage.Image = customAsset or logoStr
+            elseif string.find(logoStr, "rbxasset") or string.find(logoStr, "http") or tonumber(logoStr) then
+                LogoImage.Image = tonumber(logoStr) and ("rbxassetid://" .. logoStr) or logoStr
+            else
+                local LogoLabel = Instance.new("TextLabel")
+                LogoLabel.Text = logoStr
+                LogoLabel.Font = Library.FontBold
+                LogoLabel:SetAttribute("FontWeight", "Bold")
+                LogoLabel.TextSize = 22
+                LogoLabel.TextColor3 = Library.CurrentTheme.Text
+                LogoLabel.Size = UDim2.new(1, 0, 1, 0)
+                LogoLabel.BackgroundTransparency = 1
+                LogoLabel.TextXAlignment = Enum.TextXAlignment.Left
+                LogoLabel.TextTruncate = Enum.TextTruncate.AtEnd
+                LogoLabel.Parent = LogoImage
+                LogoTextMain = LogoLabel
+            end
+        else
+            local MWText = Instance.new("TextLabel")
+            MWText.Text = mainText or "MW"
+            MWText.Font = Library.FontBold
+            MWText:SetAttribute("FontWeight", "Bold")
+            MWText.TextSize = 34
+            MWText.TextColor3 = Library.CurrentTheme.Text
+            MWText.Position = UDim2.new(0, 4, 0, 4)
+            MWText.Size = UDim2.new(0, 60, 0, 36)
+            MWText.BackgroundTransparency = 1
+            MWText.TextXAlignment = Enum.TextXAlignment.Left
+            MWText.Parent = LogoImage
+            LogoTextMain = MWText
+
+            local Dollar = Instance.new("TextLabel")
+            Dollar.Text = accentText or "$"
+            Dollar.Font = Library.FontBold
+            Dollar:SetAttribute("FontWeight", "Bold")
+            Dollar.TextSize = 19
+            Dollar.TextColor3 = Library.CurrentTheme.Scheme
+            Dollar.Position = UDim2.new(0, 62, 0, 2)
+            Dollar.Size = UDim2.new(0, 16, 0, 18)
+            Dollar.BackgroundTransparency = 1
+            Dollar.Parent = LogoImage
+            LogoTextAccent = Dollar
+        end
+    end
+
+    applyLogo(Logo, config.LogoMainText, config.LogoAccentText)
+
     local TabList = Instance.new("Frame")
     TabList.Name = "TabList"
     TabList.Size = UDim2.new(0, SidebarWidth - 6, 1, -74)
@@ -436,7 +864,6 @@ function Library:CreateWindow(config)
     TabListLayout.Padding = UDim.new(0, 3)
     TabListLayout.Parent = TabList
 
-    -- Right Main Area (width: Size.X - SidebarWidth - 26, height: ContentHolder height)
     local MainArea = Instance.new("Frame")
     MainArea.Name = "MainArea"
     MainArea.Size = UDim2.new(1, -SidebarWidth - 3, 1, 0)
@@ -446,6 +873,7 @@ function Library:CreateWindow(config)
     MainArea.Parent = ContentHolder
 
     local WindowObj = {
+        Title = Title,
         Tabs = {},
         CurrentTab = nil,
         Main = Main,
@@ -456,27 +884,356 @@ function Library:CreateWindow(config)
         Config = config,
         SubtabsOffset = SubtabsOffset,
         SubtabsHeight = SubtabsHeight,
+        SearchBox = SearchBox,
+        SearchResultsPopup = SearchResultsPopup,
+        Widgets = allRegisteredWidgets,
     }
+
+    registerThemeListener(function(theme)
+        if not Main or not Main.Parent then
+            error("destroyed")
+        end
+        Main.BackgroundColor3 = theme.MainBg
+        Main.BorderColor3 = theme.Border
+        Sidebar.BackgroundColor3 = theme.MainBg
+        SearchContainer.BackgroundColor3 = theme.WidgetBg
+        SearchContainer.BorderColor3 = theme.Border
+        SearchBox.PlaceholderColor3 = theme.TextDisabled
+        SearchBox.TextColor3 = theme.Text
+        SearchResultsPopup.BackgroundColor3 = theme.ChildBg
+        SearchResultsPopup.BorderColor3 = theme.Border
+        SearchHeader.TextColor3 = theme.TextDim
+        SearchScroll.ScrollBarImageColor3 = theme.Scheme
+        if LogoTextMain then LogoTextMain.TextColor3 = theme.Text end
+        if LogoTextAccent then LogoTextAccent.TextColor3 = theme.Scheme end
+    end)
+
+    function WindowObj:CloseSearch()
+        SearchResultsPopup.Visible = false
+    end
+
+    function WindowObj:JumpToWidget(item)
+        if not item then return end
+        WindowObj:CloseSearch()
+        SearchBox.Text = ""
+        pcall(function() SearchBox:ReleaseFocus() end)
+
+        if item.Tab and item.Tab.Activate then
+            item.Tab:Activate()
+        end
+        if item.Subtab and item.Subtab.Activate then
+            item.Subtab:Activate()
+        end
+        if item.Section and item.Section.SetVisible then
+            item.Section:SetVisible(true)
+        end
+
+        task.spawn(function()
+            RunService.Heartbeat:Wait()
+            RunService.Heartbeat:Wait()
+
+            if item.Column and item.Frame and item.Frame.Parent then
+                local col = item.Column
+                local target = item.Frame
+                local relY = target.AbsolutePosition.Y - col.AbsolutePosition.Y + col.CanvasPosition.Y
+                local viewH = col.AbsoluteSize.Y
+                local maxCanvas = math.max(0, col.AbsoluteCanvasSize.Y - viewH)
+                local targetScroll = math.clamp(relY - (viewH * 0.3), 0, maxCanvas)
+
+                tween(col, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                    CanvasPosition = Vector2.new(0, targetScroll)
+                })
+            end
+
+            if item.Frame and item.Frame.Parent then
+                local oldStroke = item.Frame:FindFirstChild("SearchHighlightStroke")
+                if oldStroke then oldStroke:Destroy() end
+
+                local stroke = Instance.new("UIStroke")
+                stroke.Name = "SearchHighlightStroke"
+                stroke.Color = Library.CurrentTheme.Scheme
+                stroke.Thickness = 1.5
+                stroke.Transparency = 0
+                stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+                stroke.Parent = item.Frame
+
+                task.delay(1.0, function()
+                    if stroke and stroke.Parent then
+                        local tw = tween(stroke, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                            Transparency = 1
+                        })
+                        tw.Completed:Connect(function()
+                            if stroke then stroke:Destroy() end
+                        end)
+                    end
+                end)
+            end
+        end)
+    end
+
+    function WindowObj:Search(query)
+        local trimmed = string.lower(string.gsub(query or "", "^%s*(.-)%s*$", "%1"))
+
+        for _, child in ipairs(SearchScroll:GetChildren()) do
+            if not child:IsA("UIListLayout") then
+                child:Destroy()
+            end
+        end
+
+        local matches = {}
+        for _, w in ipairs(allRegisteredWidgets) do
+            if w.Frame and w.Frame.Parent then
+                local wName = string.lower(w.Name or "")
+                local sName = string.lower(w.SectionTitle or "")
+                local subName = string.lower(w.Subtab and w.Subtab.Name or "")
+                local tabName = string.lower(w.Tab and w.Tab.Name or "")
+                local wType = string.lower(w.Type or "")
+
+                if trimmed == "" then
+                    table.insert(matches, w)
+                elseif string.find(wName, trimmed, 1, true)
+                    or string.find(sName, trimmed, 1, true)
+                    or string.find(subName, trimmed, 1, true)
+                    or string.find(tabName, trimmed, 1, true)
+                    or string.find(wType, trimmed, 1, true) then
+                    table.insert(matches, w)
+                end
+            end
+        end
+
+        local absPos = SearchContainer.AbsolutePosition
+        local absSize = SearchContainer.AbsoluteSize
+        local popupX = math.max(6, absPos.X + absSize.X - SearchPopupWidth)
+        local popupY = absPos.Y + absSize.Y + 4
+
+        if #matches == 0 then
+            SearchHeader.Text = "No matching controls"
+            SearchResultsPopup.Position = UDim2.new(0, popupX, 0, popupY)
+            SearchResultsPopup.Size = UDim2.new(0, SearchPopupWidth, 0, 48)
+            SearchScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+
+            local EmptyLbl = Instance.new("TextLabel")
+            EmptyLbl.Size = UDim2.new(1, -8, 0, 22)
+            EmptyLbl.BackgroundTransparency = 1
+            EmptyLbl.Text = "No results for \"" .. tostring(query or "") .. "\""
+            EmptyLbl.Font = Library.Font
+            EmptyLbl.TextSize = 12
+            EmptyLbl.TextColor3 = Library.CurrentTheme.TextDisabled
+            EmptyLbl.ZIndex = 132
+            EmptyLbl.Parent = SearchScroll
+
+            SearchResultsPopup.Visible = true
+            return matches
+        end
+
+        SearchHeader.Text = string.format("Search Results (%d)", #matches)
+
+        local maxShown = math.min(#matches, 50)
+        for i = 1, maxShown do
+            local item = matches[i]
+            local pathStr = string.format("%s > %s > %s", item.Tab.Name, item.Subtab.Name, item.SectionTitle)
+
+            local RowBtn = Instance.new("TextButton")
+            RowBtn.Name = "SearchResult_" .. tostring(i)
+            RowBtn.Size = UDim2.new(1, -4, 0, 30)
+            RowBtn.BackgroundColor3 = Library.CurrentTheme.WidgetBg
+            RowBtn.BorderSizePixel = 1
+            RowBtn.BorderColor3 = Library.CurrentTheme.SubBorder
+            RowBtn.Text = ""
+            RowBtn.AutoButtonColor = false
+            RowBtn.ZIndex = 132
+            RowBtn.Parent = SearchScroll
+
+            local TitleLbl = Instance.new("TextLabel")
+            TitleLbl.Size = UDim2.new(1, -64, 0, 15)
+            TitleLbl.Position = UDim2.new(0, 6, 0, 1)
+            TitleLbl.BackgroundTransparency = 1
+            TitleLbl.Text = item.Name
+            TitleLbl.Font = Library.FontBold
+            TitleLbl:SetAttribute("FontWeight", "Bold")
+            TitleLbl.TextSize = 12
+            TitleLbl.TextColor3 = Library.CurrentTheme.Text
+            TitleLbl.TextXAlignment = Enum.TextXAlignment.Left
+            TitleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            TitleLbl.ZIndex = 133
+            TitleLbl.Parent = RowBtn
+
+            local PathLbl = Instance.new("TextLabel")
+            PathLbl.Size = UDim2.new(1, -12, 0, 13)
+            PathLbl.Position = UDim2.new(0, 6, 0, 15)
+            PathLbl.BackgroundTransparency = 1
+            PathLbl.Text = pathStr
+            PathLbl.Font = Library.Font
+            PathLbl.TextSize = 11
+            PathLbl.TextColor3 = Library.CurrentTheme.TextDim
+            PathLbl.TextXAlignment = Enum.TextXAlignment.Left
+            PathLbl.TextTruncate = Enum.TextTruncate.AtEnd
+            PathLbl.ZIndex = 133
+            PathLbl.Parent = RowBtn
+
+            local TypeBadge = Instance.new("TextLabel")
+            TypeBadge.Size = UDim2.new(0, 56, 0, 14)
+            TypeBadge.Position = UDim2.new(1, -60, 0, 2)
+            TypeBadge.BackgroundTransparency = 1
+            TypeBadge.Text = string.upper(item.Type or "ITEM")
+            TypeBadge.Font = Library.FontBold
+            TypeBadge:SetAttribute("FontWeight", "Bold")
+            TypeBadge.TextSize = 10
+            TypeBadge.TextColor3 = Library.CurrentTheme.Scheme
+            TypeBadge.TextXAlignment = Enum.TextXAlignment.Right
+            TypeBadge.ZIndex = 133
+            TypeBadge.Parent = RowBtn
+
+            RowBtn.MouseEnter:Connect(function()
+                RowBtn.BackgroundColor3 = Library.CurrentTheme.WidgetHover
+                RowBtn.BorderColor3 = Library.CurrentTheme.Scheme
+            end)
+
+            RowBtn.MouseLeave:Connect(function()
+                RowBtn.BackgroundColor3 = Library.CurrentTheme.WidgetBg
+                RowBtn.BorderColor3 = Library.CurrentTheme.SubBorder
+            end)
+
+            RowBtn.MouseButton1Click:Connect(function()
+                WindowObj:JumpToWidget(item)
+            end)
+        end
+
+        local rowH = 32
+        local listH = maxShown * rowH
+        local popupH = math.min(listH + 26, 260)
+        SearchScroll.CanvasSize = UDim2.new(0, 0, 0, listH)
+        SearchResultsPopup.Position = UDim2.new(0, popupX, 0, popupY)
+        SearchResultsPopup.Size = UDim2.new(0, SearchPopupWidth, 0, popupH)
+        SearchResultsPopup.Visible = true
+        return matches
+    end
+
+    SearchBox.Focused:Connect(function()
+        WindowObj:Search(SearchBox.Text)
+    end)
+
+    SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        if SearchBox:IsFocused() or SearchBox.Text ~= "" then
+            WindowObj:Search(SearchBox.Text)
+        end
+    end)
+
+    UserInputService.InputBegan:Connect(function(input)
+        if SearchResultsPopup.Visible then
+            if input.KeyCode == Enum.KeyCode.Escape then
+                WindowObj:CloseSearch()
+                pcall(function() SearchBox:ReleaseFocus() end)
+            elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+                if not isMouseOver(SearchResultsPopup) and not isMouseOver(SearchContainer) then
+                    WindowObj:CloseSearch()
+                end
+            end
+        end
+    end)
+
+    function WindowObj:SetTitle(newTitle)
+        Title = tostring(newTitle or "millionware")
+        WindowObj.Title = Title
+    end
+
+    function WindowObj:GetTitle()
+        return WindowObj.Title
+    end
 
     function WindowObj:SetSize(newSize)
         Main.Size = UDim2.new(0, newSize.X, 0, newSize.Y)
         ContentHolder.Size = UDim2.new(0, newSize.X - 20, 0, newSize.Y - 41)
     end
 
+    function WindowObj:GetSize()
+        return Vector2.new(Main.Size.X.Offset, Main.Size.Y.Offset)
+    end
+
     function WindowObj:SetPosition(newPos)
         Main.Position = newPos
     end
 
-    function WindowObj:SetLogoPosition(newPos, newRotation)
-        LogoImage.Position = newPos
-        if newRotation then LogoImage.Rotation = newRotation end
+    function WindowObj:GetPosition()
+        return Main.Position
     end
 
-    -- Visuals ESP / Character Preview System (1-1 Slate / Millionware style)
+    function WindowObj:SetVisible(vis)
+        Main.Visible = vis == true
+        if WindowObj.Preview and WindowObj.Preview.SyncMenuVisibility then
+            WindowObj.Preview:SyncMenuVisibility()
+        elseif WindowObj.Preview then
+            WindowObj.Preview:SetVisible(Main.Visible)
+        end
+        if not Main.Visible then
+            for _, p in ipairs(Popups:GetChildren()) do
+                p.Visible = false
+            end
+        end
+    end
+
+    function WindowObj:GetVisible()
+        return Main.Visible
+    end
+
+    function WindowObj:Toggle()
+        WindowObj:SetVisible(not Main.Visible)
+    end
+
+    function WindowObj:SetToggleKey(keyOrTable)
+        if typeof(keyOrTable) == "EnumItem" then
+            ToggleKeys = { keyOrTable }
+        elseif type(keyOrTable) == "table" then
+            ToggleKeys = keyOrTable
+        end
+    end
+
+    function WindowObj:GetToggleKey()
+        return ToggleKeys
+    end
+
+    function WindowObj:SetLogo(logoVal, newSize, newPos, newRot)
+        applyLogo(logoVal, config.LogoMainText, config.LogoAccentText)
+        if newSize then LogoImage.Size = newSize end
+        if newPos then LogoImage.Position = newPos end
+        if newRot ~= nil then LogoImage.Rotation = newRot end
+    end
+
+    function WindowObj:SetLogoText(mainText, accentText)
+        config.LogoMainText = mainText
+        config.LogoAccentText = accentText
+        applyLogo("", mainText, accentText)
+    end
+
+    function WindowObj:SetLogoPosition(newPos, newRotation)
+        LogoImage.Position = newPos
+        if newRotation ~= nil then LogoImage.Rotation = newRotation end
+    end
+
+    function WindowObj:SetSearchPlaceholder(text)
+        SearchBox.PlaceholderText = tostring(text or "")
+    end
+
+    function WindowObj:SetSearchVisible(vis)
+        SearchContainer.Visible = vis == true
+        if not SearchContainer.Visible then
+            WindowObj:CloseSearch()
+        end
+    end
+
+    function WindowObj:CreateWatermark(wmConfig)
+        local wm = Library:CreateWatermark(wmConfig, function()
+            return WindowObj.Title
+        end)
+        WindowObj.Watermark = wm
+        return wm
+    end
+
     function WindowObj:CreatePreview(previewConfig)
         previewConfig = previewConfig or {}
         local PreviewSize = previewConfig.Size or Vector2.new(240, 360)
         local PreviewOffset = previewConfig.Offset or Vector2.new(16, 0)
+        local CamDistMult = previewConfig.DistanceMultiplier or 1.55
 
         local PreviewFrame = Instance.new("Frame")
         PreviewFrame.Name = "VisualPreviewWindow"
@@ -487,10 +1244,10 @@ function Library:CreateWindow(config)
         PreviewFrame.BorderColor3 = Library.CurrentTheme.Border
         PreviewFrame.Active = true
         PreviewFrame.ClipsDescendants = false
-        PreviewFrame.Visible = previewConfig.Visible ~= false
+        local previewUserVisible = previewConfig.Visible ~= false
+        PreviewFrame.Visible = previewUserVisible and Main.Visible
         PreviewFrame.Parent = ScreenGui
 
-        -- Top gradient shine
         local PrevShine = Instance.new("Frame")
         PrevShine.Name = "TopShine"
         PrevShine.Size = UDim2.new(1, 0, 0, 24)
@@ -507,21 +1264,20 @@ function Library:CreateWindow(config)
         })
         PrevGrad.Parent = PrevShine
 
-        -- Title
         local PrevTitle = Instance.new("TextLabel")
         PrevTitle.Name = "Title"
         PrevTitle.Size = UDim2.new(1, -16, 0, 24)
         PrevTitle.Position = UDim2.new(0, 8, 0, 0)
         PrevTitle.BackgroundTransparency = 1
         PrevTitle.Text = previewConfig.Title or "ESP Preview"
-        PrevTitle.Font = Enum.Font.SourceSansBold
+        PrevTitle.Font = Library.FontBold
+        PrevTitle:SetAttribute("FontWeight", "Bold")
         PrevTitle.TextSize = 13
         PrevTitle.TextColor3 = Library.CurrentTheme.TextDim
         PrevTitle.TextXAlignment = Enum.TextXAlignment.Left
         PrevTitle.ZIndex = 3
         PrevTitle.Parent = PreviewFrame
 
-        -- Viewport container
         local Viewport = Instance.new("ViewportFrame")
         Viewport.Name = "CharacterViewport"
         Viewport.Size = UDim2.new(1, -16, 1, -34)
@@ -529,9 +1285,9 @@ function Library:CreateWindow(config)
         Viewport.BackgroundColor3 = Library.CurrentTheme.ChildBg
         Viewport.BorderSizePixel = 1
         Viewport.BorderColor3 = Library.CurrentTheme.Border
-        Viewport.Ambient = Color3.fromRGB(180, 180, 180)
-        Viewport.LightColor = Color3.fromRGB(255, 255, 255)
-        Viewport.LightDirection = Vector3.new(-1, -1, -1)
+        Viewport.Ambient = previewConfig.Ambient or Color3.fromRGB(180, 180, 180)
+        Viewport.LightColor = previewConfig.LightColor or Color3.fromRGB(255, 255, 255)
+        Viewport.LightDirection = previewConfig.LightDirection or Vector3.new(-1, -1, -1)
         Viewport.Parent = PreviewFrame
 
         local ViewportCamera = Instance.new("Camera")
@@ -603,7 +1359,8 @@ function Library:CreateWindow(config)
         NameTag.Position = UDim2.new(0, 0, 0, -15)
         NameTag.BackgroundTransparency = 1
         NameTag.Text = (Players.LocalPlayer and Players.LocalPlayer.DisplayName or "LocalPlayer") .. " [0m]"
-        NameTag.Font = Enum.Font.SourceSansBold
+        NameTag.Font = Library.FontBold
+        NameTag:SetAttribute("FontWeight", "Bold")
         NameTag.TextSize = 12
         NameTag.TextColor3 = Color3.fromRGB(255, 255, 255)
         NameTag.TextStrokeTransparency = 0.3
@@ -729,6 +1486,17 @@ function Library:CreateWindow(config)
         end
 
         local originalVisuals = {}
+        local currentFov = previewConfig.Fov or 48
+
+        local function positionCamera()
+            if not Rig then return end
+            local cf, sz = Rig:GetBoundingBox()
+            local maxDim = math.max(sz.X, sz.Y, sz.Z)
+            local dist = maxDim * CamDistMult
+            ViewportCamera.FieldOfView = currentFov
+            ViewportCamera.CFrame = CFrame.new(cf.Position + Vector3.new(0, 0, dist), cf.Position)
+        end
+
         local function setupRig()
             if Rig then Rig:Destroy() end
             table.clear(originalVisuals)
@@ -794,11 +1562,7 @@ function Library:CreateWindow(config)
                 makeLimb("RightLowerLeg", Vector3.new(0.8, 1.2, 0.8), CFrame.new(0.55, -3.2, 0))
             end
 
-            local cf, sz = Rig:GetBoundingBox()
-            local maxDim = math.max(sz.X, sz.Y, sz.Z)
-            local dist = maxDim * 1.55
-            ViewportCamera.FieldOfView = 48
-            ViewportCamera.CFrame = CFrame.new(cf.Position + Vector3.new(0, 0, dist), cf.Position)
+            positionCamera()
             task.defer(updateSkeletonAndBox)
         end
 
@@ -822,7 +1586,19 @@ function Library:CreateWindow(config)
             )
         end
         Main:GetPropertyChangedSignal("Position"):Connect(syncPreviewPosition)
+        Main:GetPropertyChangedSignal("Size"):Connect(syncPreviewPosition)
         makeDraggable(PrevTitle, PreviewFrame)
+
+        registerThemeListener(function(theme)
+            if not PreviewFrame or not PreviewFrame.Parent then
+                error("destroyed")
+            end
+            PreviewFrame.BackgroundColor3 = theme.MainBg
+            PreviewFrame.BorderColor3 = theme.Border
+            PrevTitle.TextColor3 = theme.TextDim
+            Viewport.BackgroundColor3 = theme.ChildBg
+            Viewport.BorderColor3 = theme.Border
+        end)
 
         local PreviewObj = {
             Frame = PreviewFrame,
@@ -837,7 +1613,57 @@ function Library:CreateWindow(config)
         }
 
         function PreviewObj:SetVisible(visible)
-            PreviewFrame.Visible = visible
+            previewUserVisible = visible == true
+            PreviewFrame.Visible = previewUserVisible and Main.Visible
+        end
+
+        function PreviewObj:SyncMenuVisibility()
+            PreviewFrame.Visible = previewUserVisible and Main.Visible
+        end
+
+        function PreviewObj:SetTitle(title)
+            PrevTitle.Text = tostring(title or "ESP Preview")
+        end
+
+        function PreviewObj:SetSize(sizeVec)
+            if typeof(sizeVec) == "Vector2" then
+                PreviewFrame.Size = UDim2.new(0, sizeVec.X, 0, sizeVec.Y)
+                updateSkeletonAndBox()
+            end
+        end
+
+        function PreviewObj:SetOffset(offsetVec)
+            if typeof(offsetVec) == "Vector2" then
+                PreviewOffset = offsetVec
+                syncPreviewPosition()
+            end
+        end
+
+        function PreviewObj:SetFov(fov)
+            if type(fov) == "number" then
+                currentFov = fov
+                positionCamera()
+                updateSkeletonAndBox()
+            end
+        end
+
+        function PreviewObj:SetLighting(ambient, lightColor, lightDir)
+            if ambient then Viewport.Ambient = ambient end
+            if lightColor then Viewport.LightColor = lightColor end
+            if lightDir then Viewport.LightDirection = lightDir end
+        end
+
+        function PreviewObj:SetCameraDistanceMultiplier(mult)
+            if type(mult) == "number" and mult > 0 then
+                CamDistMult = mult
+                positionCamera()
+                updateSkeletonAndBox()
+            end
+        end
+
+        function PreviewObj:RebuildRig()
+            setupRig()
+            PreviewObj.Rig = Rig
         end
 
         function PreviewObj:SetBox(enabled, color)
@@ -907,10 +1733,9 @@ function Library:CreateWindow(config)
             Indicator = nil,
         }
 
-        -- Sidebar Tab Button (134 x 32)
         local TabBtn = Instance.new("TextButton")
         TabBtn.Name = tabName .. "_Tab"
-        TabBtn.Size = UDim2.new(0, 134, 0, 32)
+        TabBtn.Size = UDim2.new(0, SidebarWidth - 6, 0, 32)
         TabBtn.BackgroundColor3 = Library.CurrentTheme.TabBg
         TabBtn.BackgroundTransparency = 1
         TabBtn.BorderSizePixel = 1
@@ -936,11 +1761,26 @@ function Library:CreateWindow(config)
         TabLabel.Position = UDim2.new(0, 10, 0, 0)
         TabLabel.BackgroundTransparency = 1
         TabLabel.Text = tabName
-        TabLabel.Font = Enum.Font.SourceSans
+        TabLabel.Font = Library.Font
         TabLabel.TextSize = 14
         TabLabel.TextColor3 = Library.CurrentTheme.TextDim
         TabLabel.TextXAlignment = Enum.TextXAlignment.Left
         TabLabel.Parent = TabBtn
+
+        registerThemeListener(function(theme)
+            if not TabBtn or not TabBtn.Parent then
+                error("destroyed")
+            end
+            TabBtn.BorderColor3 = theme.Border
+            TabIndicator.BackgroundColor3 = theme.Scheme
+            if WindowObj.CurrentTab == TabObj then
+                TabBtn.BackgroundColor3 = theme.TabBg
+                TabLabel.TextColor3 = theme.Text
+            else
+                TabBtn.BackgroundColor3 = theme.TabBg
+                TabLabel.TextColor3 = theme.TextDim
+            end
+        end)
 
         TabBtn.MouseEnter:Connect(function()
             if WindowObj.CurrentTab ~= TabObj then
@@ -956,7 +1796,6 @@ function Library:CreateWindow(config)
             end
         end)
 
-        -- Each Tab gets its own dedicated SubtabsBar and PageContainer inside MainArea
         local SubtabsBar = Instance.new("Frame")
         SubtabsBar.Name = tabName .. "_SubtabsBar"
         SubtabsBar.Size = UDim2.new(1, 0, 0, SubtabsHeight)
@@ -979,6 +1818,14 @@ function Library:CreateWindow(config)
         SubtabsLine.Parent = MainArea
         TabObj.SubtabsLine = SubtabsLine
 
+        registerThemeListener(function(theme)
+            if not SubtabsBar or not SubtabsBar.Parent then
+                error("destroyed")
+            end
+            SubtabsBar.BackgroundColor3 = theme.ChildBg
+            SubtabsLine.BackgroundColor3 = theme.Border
+        end)
+
         local SubtabsLayout = Instance.new("UIListLayout")
         SubtabsLayout.FillDirection = Enum.FillDirection.Horizontal
         SubtabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -993,12 +1840,18 @@ function Library:CreateWindow(config)
         PageContainer.Parent = MainArea
         TabObj.PageContainer = PageContainer
 
+        function TabObj:SetName(newName)
+            TabObj.Name = tostring(newName or "")
+            TabLabel.Text = TabObj.Name
+        end
+
         function TabObj:Activate()
             for _, otherTab in ipairs(WindowObj.Tabs) do
                 otherTab.Button.BackgroundTransparency = 1
                 otherTab.Button.BackgroundColor3 = Library.CurrentTheme.TabBg
                 otherTab.Indicator.Visible = false
-                otherTab.Button.Label.Font = Enum.Font.SourceSans
+                otherTab.Button.Label:SetAttribute("FontWeight", "Regular")
+                otherTab.Button.Label.Font = Library.Font
                 otherTab.Button.Label.TextColor3 = Library.CurrentTheme.TextDim
                 otherTab.SubtabsBar.Visible = false
                 if otherTab.SubtabsLine then otherTab.SubtabsLine.Visible = false end
@@ -1009,7 +1862,8 @@ function Library:CreateWindow(config)
             TabBtn.BackgroundTransparency = 0
             TabBtn.BackgroundColor3 = Library.CurrentTheme.TabBg
             TabIndicator.Visible = true
-            TabLabel.Font = Enum.Font.SourceSansBold
+            TabLabel:SetAttribute("FontWeight", "Bold")
+            TabLabel.Font = Library.FontBold
             TabLabel.TextColor3 = Library.CurrentTheme.Text
 
             TabObj.PageContainer.Visible = true
@@ -1086,7 +1940,7 @@ function Library:CreateWindow(config)
             SubLabel.Size = UDim2.new(1, 0, 1, -2)
             SubLabel.BackgroundTransparency = 1
             SubLabel.Text = subtabName
-            SubLabel.Font = Enum.Font.SourceSans
+            SubLabel.Font = Library.Font
             SubLabel.TextSize = 13
             SubLabel.TextColor3 = Library.CurrentTheme.TextDim
             SubLabel.ZIndex = 2
@@ -1103,7 +1957,6 @@ function Library:CreateWindow(config)
             SubIndicator.Parent = SubBtn
             SubtabObj.Indicator = SubIndicator
 
-            -- Page Frame containing 2 columns (Left & Right)
             local Page = Instance.new("Frame")
             Page.Name = subtabName .. "_Page"
             Page.Size = UDim2.new(1, 0, 1, 0)
@@ -1112,7 +1965,6 @@ function Library:CreateWindow(config)
             Page.Parent = PageContainer
             SubtabObj.PageFrame = Page
 
-            -- Left Column
             local Left = Instance.new("ScrollingFrame")
             Left.Name = "LeftColumn"
             Left.Size = UDim2.new(0.5, -5, 1, -5)
@@ -1131,7 +1983,6 @@ function Library:CreateWindow(config)
             LeftLayout.Padding = UDim.new(0, 10)
             LeftLayout.Parent = Left
 
-            -- Right Column
             local Right = Instance.new("ScrollingFrame")
             Right.Name = "RightColumn"
             Right.Size = UDim2.new(0.5, -5, 1, -5)
@@ -1150,16 +2001,33 @@ function Library:CreateWindow(config)
             RightLayout.Padding = UDim.new(0, 10)
             RightLayout.Parent = Right
 
+            registerThemeListener(function(theme)
+                if not SubBtn or not SubBtn.Parent then
+                    error("destroyed")
+                end
+                SubIndicator.BackgroundColor3 = theme.Scheme
+                Left.ScrollBarImageColor3 = theme.WidgetHover
+                Right.ScrollBarImageColor3 = theme.WidgetHover
+                SubLabel.TextColor3 = (TabObj.CurrentSubtab == SubtabObj) and theme.Text or theme.TextDim
+            end)
+
+            function SubtabObj:SetName(newName)
+                SubtabObj.Name = tostring(newName or "")
+                SubLabel.Text = SubtabObj.Name
+            end
+
             function SubtabObj:Activate()
                 for _, s in ipairs(TabObj.Subtabs) do
                     s.Indicator.Visible = false
-                    s.Button.Label.Font = Enum.Font.SourceSans
+                    s.Button.Label:SetAttribute("FontWeight", "Regular")
+                    s.Button.Label.Font = Library.Font
                     s.Button.Label.TextColor3 = Library.CurrentTheme.TextDim
                     s.PageFrame.Visible = false
                 end
                 TabObj.CurrentSubtab = SubtabObj
                 SubtabObj.Indicator.Visible = true
-                SubtabObj.Button.Label.Font = Enum.Font.SourceSansBold
+                SubtabObj.Button.Label:SetAttribute("FontWeight", "Bold")
+                SubtabObj.Button.Label.Font = Library.FontBold
                 SubtabObj.Button.Label.TextColor3 = Library.CurrentTheme.Text
                 SubtabObj.PageFrame.Visible = true
             end
@@ -1170,7 +2038,6 @@ function Library:CreateWindow(config)
 
             table.insert(TabObj.Subtabs, SubtabObj)
 
-            -- Re-proportionalize subtabs width
             local count = #TabObj.Subtabs
             for _, s in ipairs(TabObj.Subtabs) do
                 s.Button.Size = UDim2.new(1 / count, 0, 1, 0)
@@ -1201,7 +2068,6 @@ function Library:CreateWindow(config)
                 end
             end)
 
-            -- Section / Groupbox builder
             function SubtabObj:Section(options)
                 options = options or {}
                 local title = options.Title or options.Name or "Section"
@@ -1215,6 +2081,7 @@ function Library:CreateWindow(config)
                 SectionFrame.BackgroundColor3 = Library.CurrentTheme.ChildBg
                 SectionFrame.BorderSizePixel = 1
                 SectionFrame.BorderColor3 = Library.CurrentTheme.Border
+                SectionFrame.Visible = options.Visible ~= false
                 SectionFrame.Parent = parentCol
 
                 local TitleHolder = Instance.new("Frame")
@@ -1229,7 +2096,8 @@ function Library:CreateWindow(config)
                 TitleLabel.Position = UDim2.new(0, 11, 0, 4)
                 TitleLabel.BackgroundTransparency = 1
                 TitleLabel.Text = title
-                TitleLabel.Font = Enum.Font.SourceSansBold
+                TitleLabel.Font = Library.FontBold
+                TitleLabel:SetAttribute("FontWeight", "Bold")
                 TitleLabel.TextSize = 13
                 TitleLabel.TextColor3 = Library.CurrentTheme.Text
                 TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -1255,9 +2123,99 @@ function Library:CreateWindow(config)
                 ContentLayout.Padding = UDim.new(0, 6)
                 ContentLayout.Parent = Content
 
-                local SectionObj = {}
+                registerThemeListener(function(theme)
+                    if not SectionFrame or not SectionFrame.Parent then
+                        error("destroyed")
+                    end
+                    SectionFrame.BackgroundColor3 = theme.ChildBg
+                    SectionFrame.BorderColor3 = theme.Border
+                    TitleLabel.TextColor3 = theme.Text
+                end)
 
-                -- Checkbox widget
+                local SectionObj = {
+                    Title = title,
+                    Frame = SectionFrame,
+                }
+
+                local function registerWidget(name, wType, frame)
+                    local entry = {
+                        Name = name,
+                        Type = wType,
+                        Frame = frame,
+                        Tab = TabObj,
+                        Subtab = SubtabObj,
+                        Section = SectionObj,
+                        SectionTitle = SectionObj.Title,
+                        Column = parentCol,
+                    }
+                    table.insert(allRegisteredWidgets, entry)
+                    return entry
+                end
+
+                function SectionObj:SetTitle(newTitle)
+                    SectionObj.Title = tostring(newTitle or "")
+                    TitleLabel.Text = SectionObj.Title
+                    for _, w in ipairs(allRegisteredWidgets) do
+                        if w.Section == SectionObj then
+                            w.SectionTitle = SectionObj.Title
+                        end
+                    end
+                end
+
+                function SectionObj:SetVisible(vis)
+                    SectionFrame.Visible = vis == true
+                end
+
+                function SectionObj:Label(cfg)
+                    cfg = type(cfg) == "string" and { Text = cfg } or (cfg or {})
+                    local text = cfg.Text or cfg.Name or "Label"
+                    local customColor = cfg.Color
+
+                    local LabelFrame = Instance.new("Frame")
+                    LabelFrame.Name = text .. "_Label"
+                    LabelFrame.Size = UDim2.new(1, 0, 0, 16)
+                    LabelFrame.BackgroundTransparency = 1
+                    LabelFrame.Visible = cfg.Visible ~= false
+                    LabelFrame.Parent = Content
+
+                    local Lbl = Instance.new("TextLabel")
+                    Lbl.Name = "Text"
+                    Lbl.Size = UDim2.new(1, 0, 1, 0)
+                    Lbl.BackgroundTransparency = 1
+                    Lbl.Text = text
+                    Lbl.Font = Library.Font
+                    Lbl.TextSize = cfg.TextSize or 13
+                    Lbl.TextColor3 = customColor or Library.CurrentTheme.TextDim
+                    Lbl.TextXAlignment = cfg.Alignment or Enum.TextXAlignment.Left
+                    Lbl.Parent = LabelFrame
+
+                    local regEntry = registerWidget(text, "Label", LabelFrame)
+
+                    registerThemeListener(function(theme)
+                        if not LabelFrame or not LabelFrame.Parent then
+                            error("destroyed")
+                        end
+                        if not customColor then
+                            Lbl.TextColor3 = theme.TextDim
+                        end
+                    end)
+
+                    return {
+                        Set = function(_, t)
+                            Lbl.Text = tostring(t or "")
+                            regEntry.Name = Lbl.Text
+                        end,
+                        Get = function(_) return Lbl.Text end,
+                        SetColor = function(_, col)
+                            customColor = col
+                            Lbl.TextColor3 = col or Library.CurrentTheme.TextDim
+                        end,
+                        SetVisible = function(_, vis)
+                            LabelFrame.Visible = vis == true
+                        end,
+                    }
+                end
+
                 function SectionObj:Checkbox(cfg)
                     cfg = cfg or {}
                     local text = cfg.Name or "Checkbox"
@@ -1270,8 +2228,9 @@ function Library:CreateWindow(config)
                     CheckboxFrame.Name = text .. "_Toggle"
                     CheckboxFrame.Size = UDim2.new(1, 0, 0, 18)
                     CheckboxFrame.BackgroundTransparency = 1
+                    CheckboxFrame.Visible = cfg.Visible ~= false
                     CheckboxFrame.Parent = Content
-                    table.insert(allRegisteredWidgets, { Name = text, Frame = CheckboxFrame })
+                    local regEntry = registerWidget(text, "Toggle", CheckboxFrame)
 
                     local Box = Instance.new("TextButton")
                     Box.Name = "Box"
@@ -1290,7 +2249,8 @@ function Library:CreateWindow(config)
                     Label.Position = UDim2.new(0, 18, 0, 0)
                     Label.BackgroundTransparency = 1
                     Label.Text = text
-                    Label.Font = state and Enum.Font.SourceSansBold or Enum.Font.SourceSans
+                    Label.Font = state and Library.FontBold or Library.Font
+                    Label:SetAttribute("FontWeight", state and "Bold" or "Regular")
                     Label.TextSize = 13
                     Label.TextColor3 = state and Library.CurrentTheme.Text or Library.CurrentTheme.TextDim
                     Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -1313,15 +2273,25 @@ function Library:CreateWindow(config)
                     ExtrasLayout.Padding = UDim.new(0, 6)
                     ExtrasLayout.Parent = Extras
 
+                    registerThemeListener(function(theme)
+                        if not CheckboxFrame or not CheckboxFrame.Parent then
+                            error("destroyed")
+                        end
+                        Box.BackgroundColor3 = state and theme.Scheme or theme.WidgetBg
+                        Box.BorderColor3 = theme.Border
+                        Label.TextColor3 = state and theme.Text or theme.TextDim
+                    end)
+
                     local function update(val)
-                        state = val
+                        state = val == true
                         tween(Box, TweenInfo.new(0.12), {
                             BackgroundColor3 = state and Library.CurrentTheme.Scheme or Library.CurrentTheme.WidgetBg
                         })
                         tween(Label, TweenInfo.new(0.12), {
                             TextColor3 = state and Library.CurrentTheme.Text or Library.CurrentTheme.TextDim
                         })
-                        Label.Font = state and Enum.Font.SourceSansBold or Enum.Font.SourceSans
+                        Label:SetAttribute("FontWeight", state and "Bold" or "Regular")
+                        Label.Font = state and Library.FontBold or Library.Font
                         callback(state)
                     end
 
@@ -1335,6 +2305,16 @@ function Library:CreateWindow(config)
                     local CheckboxAPI = {
                         Set = function(_, v) update(v) end,
                         Get = function(_) return state end,
+                        SetText = function(_, t)
+                            Label.Text = tostring(t or "")
+                            regEntry.Name = Label.Text
+                        end,
+                        SetCallback = function(_, fn)
+                            if type(fn) == "function" then callback = fn end
+                        end,
+                        SetVisible = function(_, vis)
+                            CheckboxFrame.Visible = vis == true
+                        end,
                     }
 
                     function CheckboxAPI:Keybind(keyCfg)
@@ -1351,7 +2331,7 @@ function Library:CreateWindow(config)
                         KeyBtn.BorderSizePixel = 1
                         KeyBtn.BorderColor3 = Library.CurrentTheme.Border
                         KeyBtn.Text = " " .. formatKey(currentKey) .. " "
-                        KeyBtn.Font = Enum.Font.SourceSans
+                        KeyBtn.Font = Library.Font
                         KeyBtn.TextSize = 11
                         KeyBtn.TextColor3 = Library.CurrentTheme.TextDim
                         KeyBtn.AutoButtonColor = false
@@ -1369,7 +2349,7 @@ function Library:CreateWindow(config)
                             KeyBtn.TextColor3 = Library.CurrentTheme.Scheme
 
                             local conn
-                            conn = UserInputService.InputBegan:Connect(function(input, gpe)
+                            conn = UserInputService.InputBegan:Connect(function(input)
                                 if input.UserInputType == Enum.UserInputType.Keyboard or
                                    input.UserInputType == Enum.UserInputType.MouseButton1 or
                                    input.UserInputType == Enum.UserInputType.MouseButton2 or
@@ -1392,19 +2372,19 @@ function Library:CreateWindow(config)
                             end)
                         end)
 
-                        local currentMode = keyCfg.Mode or "Toggle" -- "Toggle", "Hold", "Always On"
+                        local currentMode = keyCfg.Mode or "Toggle"
                         local onModeChanged = keyCfg.ModeCallback or function() end
+                        local modes = keyCfg.Modes or { "Toggle", "Hold", "Always On" }
 
-                        -- Right-click popup for Keybind Mode (Toggle / Hold / Always On)
                         local ModePopup = Instance.new("Frame")
                         ModePopup.Name = "KeybindModePopup"
-                        ModePopup.Size = UDim2.new(0, 92, 0, 72)
+                        ModePopup.Size = UDim2.new(0, 92, 0, #modes * 22 + 6)
                         ModePopup.BackgroundColor3 = Library.CurrentTheme.ChildBg
                         ModePopup.BorderSizePixel = 1
                         ModePopup.BorderColor3 = Library.CurrentTheme.Border
                         ModePopup.ZIndex = 120
                         ModePopup.Visible = false
-                        ModePopup.Parent = Library.Popups
+                        ModePopup.Parent = Popups
 
                         local ModeLayout = Instance.new("UIListLayout")
                         ModeLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -1418,7 +2398,6 @@ function Library:CreateWindow(config)
                         ModePadding.PaddingBottom = UDim.new(0, 4)
                         ModePadding.Parent = ModePopup
 
-                        local modes = { "Toggle", "Hold", "Always On" }
                         local modeButtons = {}
 
                         local function updateMode(newMode)
@@ -1426,40 +2405,69 @@ function Library:CreateWindow(config)
                             for m, b in pairs(modeButtons) do
                                 if m == currentMode then
                                     b.TextColor3 = Library.CurrentTheme.Scheme
+                                    b:SetAttribute("FontWeight", "Bold")
                                     b.Font = Library.FontBold
                                 else
                                     b.TextColor3 = Library.CurrentTheme.TextDim
+                                    b:SetAttribute("FontWeight", "Regular")
                                     b.Font = Library.Font
                                 end
                             end
                             onModeChanged(currentMode)
                         end
 
-                        for _, m in ipairs(modes) do
-                            local mBtn = Instance.new("TextButton")
-                            mBtn.Name = m .. "_Mode"
-                            mBtn.Size = UDim2.new(1, 0, 0, 20)
-                            mBtn.BackgroundTransparency = 1
-                            mBtn.Text = m
-                            mBtn.Font = (m == currentMode) and Library.FontBold or Library.Font
-                            mBtn.TextSize = 11
-                            mBtn.TextColor3 = (m == currentMode) and Library.CurrentTheme.Scheme or Library.CurrentTheme.TextDim
-                            mBtn.TextXAlignment = Enum.TextXAlignment.Left
-                            mBtn.ZIndex = 121
-                            mBtn.Parent = ModePopup
-                            modeButtons[m] = mBtn
+                        local function rebuildModes(modeList)
+                            modes = modeList
+                            table.clear(modeButtons)
+                            for _, child in ipairs(ModePopup:GetChildren()) do
+                                if child:IsA("TextButton") then
+                                    child:Destroy()
+                                end
+                            end
+                            ModePopup.Size = UDim2.new(0, 92, 0, #modes * 22 + 6)
+                            for _, m in ipairs(modes) do
+                                local mBtn = Instance.new("TextButton")
+                                mBtn.Name = m .. "_Mode"
+                                mBtn.Size = UDim2.new(1, 0, 0, 20)
+                                mBtn.BackgroundTransparency = 1
+                                mBtn.Text = m
+                                mBtn:SetAttribute("FontWeight", (m == currentMode) and "Bold" or "Regular")
+                                mBtn.Font = (m == currentMode) and Library.FontBold or Library.Font
+                                mBtn.TextSize = 11
+                                mBtn.TextColor3 = (m == currentMode) and Library.CurrentTheme.Scheme or Library.CurrentTheme.TextDim
+                                mBtn.TextXAlignment = Enum.TextXAlignment.Left
+                                mBtn.ZIndex = 121
+                                mBtn.Parent = ModePopup
+                                modeButtons[m] = mBtn
 
-                            mBtn.MouseButton1Click:Connect(function()
-                                updateMode(m)
-                                ModePopup.Visible = false
-                            end)
+                                mBtn.MouseButton1Click:Connect(function()
+                                    updateMode(m)
+                                    ModePopup.Visible = false
+                                end)
+                            end
                         end
+
+                        rebuildModes(modes)
+
+                        registerThemeListener(function(theme)
+                            if not KeyBtn or not KeyBtn.Parent then
+                                error("destroyed")
+                            end
+                            KeyBtn.BackgroundColor3 = theme.WidgetBg
+                            KeyBtn.BorderColor3 = theme.Border
+                            KeyBtn.TextColor3 = listening and theme.Scheme or theme.TextDim
+                            ModePopup.BackgroundColor3 = theme.ChildBg
+                            ModePopup.BorderColor3 = theme.Border
+                            for m, b in pairs(modeButtons) do
+                                b.TextColor3 = (m == currentMode) and theme.Scheme or theme.TextDim
+                            end
+                        end)
 
                         KeyBtn.MouseButton2Click:Connect(function()
                             if ModePopup.Visible then
                                 ModePopup.Visible = false
                             else
-                                for _, p in ipairs(Library.Popups:GetChildren()) do
+                                for _, p in ipairs(Popups:GetChildren()) do
                                     p.Visible = false
                                 end
                                 ModePopup.Position = UDim2.new(0, KeyBtn.AbsolutePosition.X, 0, KeyBtn.AbsolutePosition.Y + KeyBtn.AbsoluteSize.Y + 4)
@@ -1467,9 +2475,13 @@ function Library:CreateWindow(config)
                             end
                         end)
 
-                        -- Hook input handling for hold vs toggle vs always on
                         local holding = false
                         UserInputService.InputBegan:Connect(function(input, gpe)
+                            if ModePopup.Visible and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                                if not isMouseOver(ModePopup) and not isMouseOver(KeyBtn) then
+                                    ModePopup.Visible = false
+                                end
+                            end
                             if gpe then return end
                             local matches = (currentKey and (input.KeyCode == currentKey or input.UserInputType == currentKey))
                             if matches then
@@ -1482,7 +2494,7 @@ function Library:CreateWindow(config)
                             end
                         end)
 
-                        UserInputService.InputEnded:Connect(function(input, gpe)
+                        UserInputService.InputEnded:Connect(function(input)
                             local matches = (currentKey and (input.KeyCode == currentKey or input.UserInputType == currentKey))
                             if matches and currentMode == "Hold" and holding then
                                 holding = false
@@ -1502,6 +2514,17 @@ function Library:CreateWindow(config)
                             end,
                             SetMode = function(_, m)
                                 updateMode(m)
+                            end,
+                            SetModes = function(_, modeList)
+                                if type(modeList) == "table" and #modeList > 0 then
+                                    rebuildModes(modeList)
+                                end
+                            end,
+                            SetCallback = function(_, fn)
+                                if type(fn) == "function" then onKeyChanged = fn end
+                            end,
+                            SetModeCallback = function(_, fn)
+                                if type(fn) == "function" then onModeChanged = fn end
                             end,
                             GetKey = function(_) return currentKey end,
                             GetMode = function(_) return currentMode end,
@@ -1532,7 +2555,7 @@ function Library:CreateWindow(config)
                         CPPopup.BorderColor3 = Library.CurrentTheme.Border
                         CPPopup.Visible = false
                         CPPopup.ZIndex = 110
-                        CPPopup.Parent = Library.Popups
+                        CPPopup.Parent = Popups
 
                         local CPInnerPad = Instance.new("UIPadding")
                         CPInnerPad.PaddingLeft = UDim.new(0, 8)
@@ -1595,14 +2618,26 @@ function Library:CreateWindow(config)
                         HexLabel.ZIndex = 111
                         HexLabel.Parent = CPPopup
 
+                        registerThemeListener(function(theme)
+                            if not CPBtn or not CPBtn.Parent then
+                                error("destroyed")
+                            end
+                            CPBtn.BorderColor3 = theme.Border
+                            CPPopup.BackgroundColor3 = theme.WidgetBg
+                            CPPopup.BorderColor3 = theme.Border
+                            SVMap.BorderColor3 = theme.Border
+                            HueBar.BorderColor3 = theme.Border
+                            HexLabel.TextColor3 = theme.TextDim
+                        end)
+
                         local curH, curS, curV = curCol:ToHSV()
 
                         local function updateColor()
-                            local finalCol = Color3.fromHSV(curH, curS, curV)
-                            CPBtn.BackgroundColor3 = finalCol
+                            curCol = Color3.fromHSV(curH, curS, curV)
+                            CPBtn.BackgroundColor3 = curCol
                             SVMap.BackgroundColor3 = Color3.fromHSV(curH, 1, 1)
-                            HexLabel.Text = "#" .. finalCol:ToHex():upper()
-                            onColChanged(finalCol)
+                            HexLabel.Text = "#" .. curCol:ToHex():upper()
+                            onColChanged(curCol)
                         end
 
                         local svDown = false
@@ -1654,9 +2689,21 @@ function Library:CreateWindow(config)
                             end
                         end)
 
+                        UserInputService.InputBegan:Connect(function(input)
+                            if open and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                                if not isMouseOver(CPPopup) and not isMouseOver(CPBtn) then
+                                    open = false
+                                    CPPopup.Visible = false
+                                end
+                            end
+                        end)
+
                         CPBtn.MouseButton1Click:Connect(function()
                             open = not open
                             if open then
+                                for _, p in ipairs(Popups:GetChildren()) do
+                                    if p ~= CPPopup then p.Visible = false end
+                                end
                                 local btnPos = CPBtn.AbsolutePosition
                                 CPPopup.Position = UDim2.new(0, btnPos.X - 195, 0, btnPos.Y + 16)
                                 CPPopup.Visible = true
@@ -1672,14 +2719,19 @@ function Library:CreateWindow(config)
                                 PickerCircle.Position = UDim2.new(curS, 0, 1 - curV, 0)
                                 HuePicker.Position = UDim2.new(curH, -1, 0, -1)
                                 updateColor()
-                            end
+                            end,
+                            Get = function(_)
+                                return curCol
+                            end,
+                            SetCallback = function(_, fn)
+                                if type(fn) == "function" then onColChanged = fn end
+                            end,
                         }
                     end
 
                     return CheckboxAPI
                 end
 
-                -- Slider Widget (Exact replication: Label on top left, value on top right, 6px track below with scheme fill)
                 function SectionObj:Slider(cfg)
                     cfg = cfg or {}
                     local text = cfg.Name or "Slider"
@@ -1696,15 +2748,16 @@ function Library:CreateWindow(config)
                     SliderFrame.Name = text .. "_Slider"
                     SliderFrame.Size = UDim2.new(1, 0, 0, 24)
                     SliderFrame.BackgroundTransparency = 1
+                    SliderFrame.Visible = cfg.Visible ~= false
                     SliderFrame.Parent = Content
-                    table.insert(allRegisteredWidgets, { Name = text, Frame = SliderFrame })
+                    local regEntry = registerWidget(text, "Slider", SliderFrame)
 
                     local Label = Instance.new("TextLabel")
                     Label.Name = "Label"
                     Label.Size = UDim2.new(0.7, 0, 0, 14)
                     Label.BackgroundTransparency = 1
                     Label.Text = text
-                    Label.Font = Enum.Font.SourceSans
+                    Label.Font = Library.Font
                     Label.TextSize = 13
                     Label.TextColor3 = Library.CurrentTheme.Text
                     Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -1715,7 +2768,7 @@ function Library:CreateWindow(config)
                     ValueLabel.Size = UDim2.new(0.3, 0, 0, 14)
                     ValueLabel.Position = UDim2.new(0.7, 0, 0, 0)
                     ValueLabel.BackgroundTransparency = 1
-                    ValueLabel.Font = Enum.Font.SourceSans
+                    ValueLabel.Font = Library.Font
                     ValueLabel.TextSize = 13
                     ValueLabel.TextColor3 = Library.CurrentTheme.TextDim
                     ValueLabel.TextXAlignment = Enum.TextXAlignment.Right
@@ -1734,10 +2787,21 @@ function Library:CreateWindow(config)
 
                     local Fill = Instance.new("Frame")
                     Fill.Name = "Fill"
-                    Fill.Size = UDim2.new((value - min) / (max - min), 0, 1, 0)
+                    Fill.Size = UDim2.new(max ~= min and ((value - min) / (max - min)) or 0, 0, 1, 0)
                     Fill.BackgroundColor3 = Library.CurrentTheme.Scheme
                     Fill.BorderSizePixel = 0
                     Fill.Parent = Track
+
+                    registerThemeListener(function(theme)
+                        if not SliderFrame or not SliderFrame.Parent then
+                            error("destroyed")
+                        end
+                        Label.TextColor3 = theme.Text
+                        ValueLabel.TextColor3 = theme.TextDim
+                        Track.BackgroundColor3 = theme.WidgetBg
+                        Track.BorderColor3 = theme.Border
+                        Fill.BackgroundColor3 = theme.Scheme
+                    end)
 
                     local function formatValue(v)
                         if isFloat then
@@ -1752,7 +2816,8 @@ function Library:CreateWindow(config)
                         if not isFloat then
                             value = math.floor(value)
                         end
-                        Fill.Size = UDim2.new((value - min) / (max - min), 0, 1, 0)
+                        local ratio = max ~= min and ((value - min) / (max - min)) or 0
+                        Fill.Size = UDim2.new(ratio, 0, 1, 0)
                         ValueLabel.Text = formatValue(value)
                         if userTriggered then
                             callback(value)
@@ -1765,14 +2830,14 @@ function Library:CreateWindow(config)
                     Track.InputBegan:Connect(function(input)
                         if input.UserInputType == Enum.UserInputType.MouseButton1 then
                             dragging = true
-                            local percent = math.clamp((input.Position.X - Track.AbsolutePosition.X) / Track.AbsoluteSize.X, 0, 1)
+                            local percent = math.clamp((input.Position.X - Track.AbsolutePosition.X) / math.max(1, Track.AbsoluteSize.X), 0, 1)
                             update(min + (max - min) * percent, true)
                         end
                     end)
 
                     UserInputService.InputChanged:Connect(function(input)
                         if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
-                            local percent = math.clamp((input.Position.X - Track.AbsolutePosition.X) / Track.AbsoluteSize.X, 0, 1)
+                            local percent = math.clamp((input.Position.X - Track.AbsolutePosition.X) / math.max(1, Track.AbsoluteSize.X), 0, 1)
                             update(min + (max - min) * percent, true)
                         end
                     end)
@@ -1785,7 +2850,26 @@ function Library:CreateWindow(config)
 
                     return {
                         Set = function(_, v) update(v, true) end,
-                        Get = function(_) return value end
+                        Get = function(_) return value end,
+                        SetText = function(_, t)
+                            Label.Text = tostring(t or "")
+                            regEntry.Name = Label.Text
+                        end,
+                        SetRange = function(_, newMin, newMax)
+                            min = newMin or min
+                            max = newMax or max
+                            update(value, false)
+                        end,
+                        SetSuffix = function(_, newSuffix)
+                            suffix = tostring(newSuffix or "")
+                            ValueLabel.Text = formatValue(value)
+                        end,
+                        SetCallback = function(_, fn)
+                            if type(fn) == "function" then callback = fn end
+                        end,
+                        SetVisible = function(_, vis)
+                            SliderFrame.Visible = vis == true
+                        end,
                     }
                 end
 
@@ -1801,7 +2885,6 @@ function Library:CreateWindow(config)
                     return self:Slider(cfg)
                 end
 
-                -- Dropdown / Combo Widget (34px total height, arrow on right, popup below)
                 function SectionObj:Dropdown(cfg)
                     cfg = cfg or {}
                     local text = cfg.Name or "Dropdown"
@@ -1816,15 +2899,16 @@ function Library:CreateWindow(config)
                     DropdownFrame.Name = text .. "_Dropdown"
                     DropdownFrame.Size = UDim2.new(1, 0, 0, 36)
                     DropdownFrame.BackgroundTransparency = 1
+                    DropdownFrame.Visible = cfg.Visible ~= false
                     DropdownFrame.Parent = Content
-                    table.insert(allRegisteredWidgets, { Name = text, Frame = DropdownFrame })
+                    local regEntry = registerWidget(text, "Dropdown", DropdownFrame)
 
                     local Label = Instance.new("TextLabel")
                     Label.Name = "Label"
                     Label.Size = UDim2.new(1, 0, 0, 14)
                     Label.BackgroundTransparency = 1
                     Label.Text = text
-                    Label.Font = Enum.Font.SourceSans
+                    Label.Font = Library.Font
                     Label.TextSize = 13
                     Label.TextColor3 = Library.CurrentTheme.Text
                     Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -1862,7 +2946,7 @@ function Library:CreateWindow(config)
                     SelectedLabel.Position = UDim2.new(0, 7, 0, 0)
                     SelectedLabel.BackgroundTransparency = 1
                     SelectedLabel.Text = tostring(selected)
-                    SelectedLabel.Font = Enum.Font.SourceSans
+                    SelectedLabel.Font = Library.Font
                     SelectedLabel.TextSize = 13
                     SelectedLabel.TextColor3 = Library.CurrentTheme.Text
                     SelectedLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -1875,7 +2959,8 @@ function Library:CreateWindow(config)
                     Arrow.Position = UDim2.new(1, -18, 0, 0)
                     Arrow.BackgroundTransparency = 1
                     Arrow.Text = "▼"
-                    Arrow.Font = Enum.Font.SourceSansBold
+                    Arrow.Font = Library.FontBold
+                    Arrow:SetAttribute("FontWeight", "Bold")
                     Arrow.TextSize = 9
                     Arrow.TextColor3 = Library.CurrentTheme.TextDim
                     Arrow.ZIndex = 2
@@ -1891,7 +2976,7 @@ function Library:CreateWindow(config)
                     DropList.ScrollBarImageColor3 = Library.CurrentTheme.Scheme
                     DropList.Visible = false
                     DropList.ZIndex = 120
-                    DropList.Parent = Library.Popups
+                    DropList.Parent = Popups
 
                     local DropListLayout = Instance.new("UIListLayout")
                     DropListLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -1912,7 +2997,8 @@ function Library:CreateWindow(config)
                             ItemBtn.BackgroundTransparency = (item == selected) and 0 or 1
                             ItemBtn.BorderSizePixel = 0
                             ItemBtn.Text = "   " .. tostring(item)
-                            ItemBtn.Font = (item == selected) and Enum.Font.SourceSansBold or Enum.Font.SourceSans
+                            ItemBtn:SetAttribute("FontWeight", (item == selected) and "Bold" or "Regular")
+                            ItemBtn.Font = (item == selected) and Library.FontBold or Library.Font
                             ItemBtn.TextSize = 13
                             ItemBtn.TextColor3 = (item == selected) and Library.CurrentTheme.Scheme or Library.CurrentTheme.TextDim
                             ItemBtn.TextXAlignment = Enum.TextXAlignment.Left
@@ -1949,9 +3035,27 @@ function Library:CreateWindow(config)
 
                     rebuild()
 
+                    registerThemeListener(function(theme)
+                        if not DropdownFrame or not DropdownFrame.Parent then
+                            error("destroyed")
+                        end
+                        Label.TextColor3 = theme.Text
+                        DropBox.BackgroundColor3 = theme.WidgetBg
+                        DropBox.BorderColor3 = theme.Border
+                        SelectedLabel.TextColor3 = theme.Text
+                        Arrow.TextColor3 = theme.TextDim
+                        DropList.BackgroundColor3 = theme.TabBg
+                        DropList.BorderColor3 = theme.Border
+                        DropList.ScrollBarImageColor3 = theme.Scheme
+                        rebuild()
+                    end)
+
                     DropBox.MouseButton1Click:Connect(function()
                         open = not open
                         if open then
+                            for _, p in ipairs(Popups:GetChildren()) do
+                                if p ~= DropList then p.Visible = false end
+                            end
                             rebuild()
                             local absPos = DropBox.AbsolutePosition
                             DropList.Position = UDim2.new(0, absPos.X, 0, absPos.Y + DropBox.AbsoluteSize.Y + 2)
@@ -1961,6 +3065,16 @@ function Library:CreateWindow(config)
                         else
                             DropList.Visible = false
                             Arrow.Text = "▼"
+                        end
+                    end)
+
+                    UserInputService.InputBegan:Connect(function(input)
+                        if open and input.UserInputType == Enum.UserInputType.MouseButton1 then
+                            if not isMouseOver(DropList) and not isMouseOver(DropBox) then
+                                open = false
+                                DropList.Visible = false
+                                Arrow.Text = "▼"
+                            end
                         end
                     end)
 
@@ -1974,11 +3088,20 @@ function Library:CreateWindow(config)
                         Refresh = function(_, newItems)
                             items = newItems or {}
                             rebuild()
-                        end
+                        end,
+                        SetText = function(_, t)
+                            Label.Text = tostring(t or "")
+                            regEntry.Name = Label.Text
+                        end,
+                        SetCallback = function(_, fn)
+                            if type(fn) == "function" then callback = fn end
+                        end,
+                        SetVisible = function(_, vis)
+                            DropdownFrame.Visible = vis == true
+                        end,
                     }
                 end
 
-                -- Button widget
                 function SectionObj:Button(cfg)
                     cfg = cfg or {}
                     local text = cfg.Name or "Button"
@@ -1991,11 +3114,23 @@ function Library:CreateWindow(config)
                     Btn.BorderSizePixel = 1
                     Btn.BorderColor3 = Library.CurrentTheme.Border
                     Btn.Text = text
-                    Btn.Font = Enum.Font.SourceSans
+                    Btn.Font = Library.Font
                     Btn.TextSize = 13
                     Btn.TextColor3 = Library.CurrentTheme.Text
                     Btn.AutoButtonColor = false
+                    Btn.Visible = cfg.Visible ~= false
                     Btn.Parent = Content
+
+                    local regEntry = registerWidget(text, "Button", Btn)
+
+                    registerThemeListener(function(theme)
+                        if not Btn or not Btn.Parent then
+                            error("destroyed")
+                        end
+                        Btn.BackgroundColor3 = theme.WidgetBg
+                        Btn.BorderColor3 = theme.Border
+                        Btn.TextColor3 = theme.Text
+                    end)
 
                     Btn.MouseEnter:Connect(function()
                         tween(Btn, TweenInfo.new(0.12), { BackgroundColor3 = Library.CurrentTheme.WidgetHover })
@@ -2003,12 +3138,28 @@ function Library:CreateWindow(config)
                     Btn.MouseLeave:Connect(function()
                         tween(Btn, TweenInfo.new(0.12), { BackgroundColor3 = Library.CurrentTheme.WidgetBg })
                     end)
-                    Btn.MouseButton1Click:Connect(callback)
+                    Btn.MouseButton1Click:Connect(function()
+                        callback()
+                    end)
 
-                    return Btn
+                    return {
+                        Instance = Btn,
+                        SetText = function(_, t)
+                            Btn.Text = tostring(t or "")
+                            regEntry.Name = Btn.Text
+                        end,
+                        SetCallback = function(_, fn)
+                            if type(fn) == "function" then callback = fn end
+                        end,
+                        SetVisible = function(_, vis)
+                            Btn.Visible = vis == true
+                        end,
+                        Fire = function(_)
+                            callback()
+                        end,
+                    }
                 end
 
-                -- Text Input
                 function SectionObj:TextInput(cfg)
                     cfg = cfg or {}
                     local text = cfg.Name or "Text Input"
@@ -2019,15 +3170,16 @@ function Library:CreateWindow(config)
                     InputHolder.Name = text .. "_InputHolder"
                     InputHolder.Size = UDim2.new(1, 0, 0, 36)
                     InputHolder.BackgroundTransparency = 1
+                    InputHolder.Visible = cfg.Visible ~= false
                     InputHolder.Parent = Content
-                    table.insert(allRegisteredWidgets, { Name = text, Frame = InputHolder })
+                    local regEntry = registerWidget(text, "Input", InputHolder)
 
                     local Label = Instance.new("TextLabel")
                     Label.Name = "Label"
                     Label.Size = UDim2.new(1, 0, 0, 14)
                     Label.BackgroundTransparency = 1
                     Label.Text = text
-                    Label.Font = Enum.Font.SourceSans
+                    Label.Font = Library.Font
                     Label.TextSize = 13
                     Label.TextColor3 = Library.CurrentTheme.Text
                     Label.TextXAlignment = Enum.TextXAlignment.Left
@@ -2040,22 +3192,46 @@ function Library:CreateWindow(config)
                     Box.BackgroundColor3 = Library.CurrentTheme.WidgetBg
                     Box.BorderSizePixel = 1
                     Box.BorderColor3 = Library.CurrentTheme.Border
-                    Box.Text = ""
+                    Box.Text = cfg.Default or ""
                     Box.PlaceholderText = placeholder
                     Box.PlaceholderColor3 = Library.CurrentTheme.TextDisabled
-                    Box.Font = Enum.Font.SourceSans
+                    Box.Font = Library.Font
                     Box.TextSize = 13
                     Box.TextColor3 = Library.CurrentTheme.Text
                     Box.ClearTextOnFocus = false
                     Box.Parent = InputHolder
+
+                    registerThemeListener(function(theme)
+                        if not InputHolder or not InputHolder.Parent then
+                            error("destroyed")
+                        end
+                        Label.TextColor3 = theme.Text
+                        Box.BackgroundColor3 = theme.WidgetBg
+                        Box.BorderColor3 = theme.Border
+                        Box.PlaceholderColor3 = theme.TextDisabled
+                        Box.TextColor3 = theme.Text
+                    end)
 
                     Box.FocusLost:Connect(function(enterPressed)
                         callback(Box.Text, enterPressed)
                     end)
 
                     return {
-                        Set = function(_, val) Box.Text = tostring(val) end,
-                        Get = function(_) return Box.Text end
+                        Set = function(_, val) Box.Text = tostring(val or "") end,
+                        Get = function(_) return Box.Text end,
+                        SetText = function(_, t)
+                            Label.Text = tostring(t or "")
+                            regEntry.Name = Label.Text
+                        end,
+                        SetPlaceholder = function(_, p)
+                            Box.PlaceholderText = tostring(p or "")
+                        end,
+                        SetCallback = function(_, fn)
+                            if type(fn) == "function" then callback = fn end
+                        end,
+                        SetVisible = function(_, vis)
+                            InputHolder.Visible = vis == true
+                        end,
                     }
                 end
 
@@ -2073,14 +3249,12 @@ function Library:CreateWindow(config)
         return TabObj
     end
 
-    local HttpService = game:GetService("HttpService")
-
-    -- 1. Sub GUI / Floating Windows builder (e.g. keybind list, spectator list, watermark, custom panels)
     function WindowObj:CreateSubGui(subConfig)
         subConfig = subConfig or {}
         local title = subConfig.Title or "Window"
         local size = subConfig.Size or Vector2.new(180, 200)
         local position = subConfig.Position or UDim2.new(0, 50, 0, 50)
+        local draggable = subConfig.Draggable ~= false
 
         local SubWindow = Instance.new("Frame")
         SubWindow.Name = title .. "_SubGui"
@@ -2117,6 +3291,7 @@ function Library:CreateWindow(config)
         TitleLabel.BackgroundTransparency = 1
         TitleLabel.Text = title
         TitleLabel.Font = Library.FontBold
+        TitleLabel:SetAttribute("FontWeight", "Bold")
         TitleLabel.TextSize = 12
         TitleLabel.TextColor3 = Library.CurrentTheme.TextDim
         TitleLabel.TextXAlignment = Enum.TextXAlignment.Left
@@ -2129,7 +3304,9 @@ function Library:CreateWindow(config)
         DragHandle.BackgroundTransparency = 1
         DragHandle.ZIndex = 4
         DragHandle.Parent = SubWindow
-        makeDraggable(DragHandle, SubWindow)
+        makeDraggable(DragHandle, SubWindow, function()
+            return draggable
+        end)
 
         local SubContent = Instance.new("ScrollingFrame")
         SubContent.Name = "Content"
@@ -2156,6 +3333,18 @@ function Library:CreateWindow(config)
         SubPadding.PaddingBottom = UDim.new(0, 6)
         SubPadding.Parent = SubContent
 
+        registerThemeListener(function(theme)
+            if not SubWindow or not SubWindow.Parent then
+                error("destroyed")
+            end
+            SubWindow.BackgroundColor3 = theme.MainBg
+            SubWindow.BorderColor3 = theme.Border
+            TitleLabel.TextColor3 = theme.TextDim
+            SubContent.BackgroundColor3 = theme.ChildBg
+            SubContent.BorderColor3 = theme.Border
+            SubContent.ScrollBarImageColor3 = theme.WidgetHover
+        end)
+
         local SubGuiObj = {
             Window = SubWindow,
             Content = SubContent,
@@ -2163,7 +3352,33 @@ function Library:CreateWindow(config)
         }
 
         function SubGuiObj:SetVisible(vis)
-            SubWindow.Visible = vis
+            SubWindow.Visible = vis == true
+        end
+
+        function SubGuiObj:SetTitle(newTitle)
+            TitleLabel.Text = tostring(newTitle or "")
+        end
+
+        function SubGuiObj:SetSize(newSize)
+            if typeof(newSize) == "Vector2" then
+                SubWindow.Size = UDim2.new(0, newSize.X, 0, newSize.Y)
+            end
+        end
+
+        function SubGuiObj:SetPosition(newPos)
+            SubWindow.Position = newPos
+        end
+
+        function SubGuiObj:SetDraggable(enabled)
+            draggable = enabled == true
+        end
+
+        function SubGuiObj:Clear()
+            for _, child in ipairs(SubContent:GetChildren()) do
+                if child:IsA("GuiObject") then
+                    child:Destroy()
+                end
+            end
         end
 
         function SubGuiObj:AddLabel(text)
@@ -2176,9 +3391,23 @@ function Library:CreateWindow(config)
             lbl.TextColor3 = Library.CurrentTheme.Text
             lbl.TextXAlignment = Enum.TextXAlignment.Left
             lbl.Parent = SubContent
+
+            local customCol = nil
+            registerThemeListener(function(theme)
+                if not lbl or not lbl.Parent then
+                    error("destroyed")
+                end
+                if not customCol then
+                    lbl.TextColor3 = theme.Text
+                end
+            end)
+
             return {
                 SetText = function(_, t) lbl.Text = t end,
-                SetColor = function(_, c) lbl.TextColor3 = c end,
+                SetColor = function(_, c)
+                    customCol = c
+                    lbl.TextColor3 = c
+                end,
                 Remove = function() lbl:Destroy() end,
             }
         end
@@ -2205,10 +3434,18 @@ function Library:CreateWindow(config)
             rightLbl.BackgroundTransparency = 1
             rightLbl.Text = rightText
             rightLbl.Font = Library.FontBold
+            rightLbl:SetAttribute("FontWeight", "Bold")
             rightLbl.TextSize = 12
             rightLbl.TextColor3 = Library.CurrentTheme.Scheme
             rightLbl.TextXAlignment = Enum.TextXAlignment.Right
             rightLbl.Parent = row
+
+            registerThemeListener(function(theme)
+                if not row or not row.Parent then
+                    error("destroyed")
+                end
+                leftLbl.TextColor3 = theme.Text
+            end)
 
             return {
                 SetLeft = function(_, t) leftLbl.Text = t end,
@@ -2221,18 +3458,20 @@ function Library:CreateWindow(config)
         return SubGuiObj
     end
 
-    -- 2. Dedicated Keybind List (dynamic auto-sizing, hidden until binds exist)
     function WindowObj:KeybindList(cfg)
         cfg = cfg or {}
+        local listWidth = cfg.Size and cfg.Size.X or 165
         local sub = self:CreateSubGui({
             Title = cfg.Title or "Keybinds",
-            Size = cfg.Size or Vector2.new(165, 32),
+            Size = cfg.Size or Vector2.new(listWidth, 32),
             Position = cfg.Position or UDim2.new(0, 30, 0.5, -90),
             Visible = false,
         })
 
         local keybindRows = {}
+        local keybindStates = {}
         local count = 0
+        local userVisible = true
 
         local function refreshSize()
             local currentCount = 0
@@ -2241,7 +3480,7 @@ function Library:CreateWindow(config)
             end
             count = currentCount
 
-            if count == 0 then
+            if count == 0 or not userVisible then
                 sub.Window.Visible = false
             else
                 sub.Window.Visible = true
@@ -2249,10 +3488,17 @@ function Library:CreateWindow(config)
                 local topHeight = 24
                 local padding = 12
                 local totalHeight = topHeight + (count * rowHeight) + padding
-                sub.Window.Size = UDim2.new(0, 165, 0, totalHeight)
+                sub.Window.Size = UDim2.new(0, listWidth, 0, totalHeight)
                 sub.Content.Size = UDim2.new(1, -10, 0, count * rowHeight + padding)
             end
         end
+
+        registerThemeListener(function(theme)
+            for name, row in pairs(keybindRows) do
+                local st = keybindStates[name]
+                row:SetColor(st and theme.Scheme or theme.TextDim)
+            end
+        end)
 
         local KeybindAPI = {
             SubGui = sub,
@@ -2260,10 +3506,22 @@ function Library:CreateWindow(config)
         }
 
         function KeybindAPI:SetVisible(vis)
-            if vis then
-                if count > 0 then sub.Window.Visible = true end
-            else
-                sub.Window.Visible = false
+            userVisible = vis == true
+            refreshSize()
+        end
+
+        function KeybindAPI:SetTitle(newTitle)
+            sub:SetTitle(newTitle)
+        end
+
+        function KeybindAPI:SetPosition(newPos)
+            sub:SetPosition(newPos)
+        end
+
+        function KeybindAPI:SetWidth(w)
+            if type(w) == "number" then
+                listWidth = w
+                refreshSize()
             end
         end
 
@@ -2273,13 +3531,16 @@ function Library:CreateWindow(config)
             end
             local row = sub:AddRow(name, "[" .. formatKey(key) .. "]")
             keybindRows[name] = row
+            keybindStates[name] = state == true
+            row:SetColor(keybindStates[name] and Library.CurrentTheme.Scheme or Library.CurrentTheme.TextDim)
             refreshSize()
             return row
         end
 
         function KeybindAPI:Update(name, state)
+            keybindStates[name] = state == true
             if keybindRows[name] then
-                keybindRows[name]:SetColor(state and Library.CurrentTheme.Scheme or Library.CurrentTheme.TextDim)
+                keybindRows[name]:SetColor(keybindStates[name] and Library.CurrentTheme.Scheme or Library.CurrentTheme.TextDim)
             end
         end
 
@@ -2287,14 +3548,27 @@ function Library:CreateWindow(config)
             if keybindRows[name] then
                 keybindRows[name]:Remove()
                 keybindRows[name] = nil
+                keybindStates[name] = nil
                 refreshSize()
             end
+        end
+
+        function KeybindAPI:Clear()
+            for name, row in pairs(keybindRows) do
+                row:Remove()
+            end
+            table.clear(keybindRows)
+            table.clear(keybindStates)
+            refreshSize()
+        end
+
+        function KeybindAPI:GetCount()
+            return count
         end
 
         return KeybindAPI
     end
 
-    -- 3. Config System (JSON files saved into workspace/{FolderName}/configs/)
     function WindowObj:ConfigManager(cfgOptions)
         cfgOptions = cfgOptions or {}
         local folderName = cfgOptions.Folder or Title
@@ -2315,6 +3589,14 @@ function Library:CreateWindow(config)
             Folder = folderName,
             Directory = configDir,
         }
+
+        function ConfigAPI:SetFolder(newFolder)
+            folderName = tostring(newFolder or Title)
+            configDir = folderName .. "/configs"
+            ConfigAPI.Folder = folderName
+            ConfigAPI.Directory = configDir
+            ensureDir()
+        end
 
         function ConfigAPI:Save(name, dataTable)
             ensureDir()
@@ -2340,6 +3622,16 @@ function Library:CreateWindow(config)
                 end
             end
             return nil
+        end
+
+        function ConfigAPI:Delete(name)
+            ensureDir()
+            local filePath = configDir .. "/" .. name .. ".json"
+            if typeof(delfile) == "function" and typeof(isfile) == "function" and isfile(filePath) then
+                pcall(delfile, filePath)
+                return true
+            end
+            return false
         end
 
         function ConfigAPI:List()
@@ -2384,17 +3676,12 @@ function Library:CreateWindow(config)
         return ConfigAPI
     end
 
-    -- Toggle menu key (Insert or RightControl)
     UserInputService.InputBegan:Connect(function(input, gpe)
-        if not gpe and (input.KeyCode == Enum.KeyCode.Insert or input.KeyCode == Enum.KeyCode.RightControl) then
-            Main.Visible = not Main.Visible
-            if WindowObj.Preview then
-                WindowObj.Preview:SetVisible(Main.Visible)
-            end
-            if not Main.Visible then
-                for _, p in ipairs(Library.Popups:GetChildren()) do
-                    p.Visible = false
-                end
+        if gpe then return end
+        for _, key in ipairs(ToggleKeys) do
+            if input.KeyCode == key or input.UserInputType == key then
+                WindowObj:Toggle()
+                break
             end
         end
     end)
