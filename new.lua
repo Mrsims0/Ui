@@ -48,6 +48,9 @@ local State = {
 	Connections = {},
 	ActiveDropdown = nil,
 	ActiveColorPicker = nil,
+	ActiveKeybindMenu = nil,
+	KeybindMenuPopup = nil,
+	Keybinds = {},
 	ListeningKeybind = nil,
 	ActiveSlider = nil,
 	ActivePickerDrag = nil,
@@ -342,6 +345,134 @@ function Widgets.ClosePopups()
 		State.ActiveColorPicker.Close()
 		State.ActiveColorPicker = nil
 	end
+	if State.ActiveKeybindMenu then
+		State.ActiveKeybindMenu.Close()
+		State.ActiveKeybindMenu = nil
+	end
+end
+
+function Widgets.CreateKeybindMenuPopup()
+	local modes = { "ALWAYS ON", "HOLD", "TOGGLE", "FORCE OFF" }
+	local popup = Utilities.Create("Frame", {
+		Parent = State.OverlayLayer,
+		Name = "KeybindModePopup",
+		Size = UDim2.fromOffset(92, 0),
+		BackgroundColor3 = Theme.GroupboxBg,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 115,
+	})
+	Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
+
+	Utilities.Create("UIListLayout", {
+		Parent = popup,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+	})
+
+	local currentOwner = nil
+	local animToken = 0
+	local modeButtons = {}
+
+	local function refreshModes(activeMode)
+		for modeName, btn in pairs(modeButtons) do
+			local active = modeName == activeMode
+			btn.TextColor3 = active and Theme.Accent or Theme.TextRegular
+			btn.Font = active and Theme.FontSemibold or Theme.FontRegular
+			btn.BackgroundColor3 = active and Theme.RecessedBg or Theme.GroupboxBg
+		end
+	end
+
+	local controller = {}
+	controller.Frame = popup
+
+	function controller.GetOwner()
+		return currentOwner
+	end
+
+	function controller.Close()
+		if not popup.Visible then
+			return
+		end
+		animToken = animToken + 1
+		local closeToken = animToken
+		currentOwner = nil
+		local tw = Utilities.Tween(popup, 0.09, { Size = UDim2.fromOffset(92, 0) })
+		tw.Completed:Connect(function()
+			if animToken == closeToken then
+				popup.Visible = false
+			end
+		end)
+	end
+
+	for idx, modeName in ipairs(modes) do
+		local btn = Utilities.Create("TextButton", {
+			Parent = popup,
+			Size = UDim2.new(1, 0, 0, 20),
+			BackgroundColor3 = Theme.GroupboxBg,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Font = Theme.FontRegular,
+			TextSize = 11,
+			TextColor3 = Theme.TextRegular,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			Text = "  " .. modeName,
+			LayoutOrder = idx,
+			ZIndex = 116,
+		})
+		modeButtons[modeName] = btn
+
+		Utilities.Track(btn.MouseEnter:Connect(function()
+			btn.BackgroundColor3 = Theme.HeaderTop
+		end))
+
+		Utilities.Track(btn.MouseLeave:Connect(function()
+			local isActive = currentOwner and currentOwner.GetMode() == modeName
+			btn.BackgroundColor3 = isActive and Theme.RecessedBg or Theme.GroupboxBg
+		end))
+
+		Utilities.Track(btn.MouseButton1Click:Connect(function()
+			if currentOwner then
+				currentOwner.SetMode(modeName)
+			end
+			controller.Close()
+			State.ActiveKeybindMenu = nil
+		end))
+	end
+
+	function controller.Open(owner, anchorObj, activeMode)
+		if State.ActiveDropdown then
+			State.ActiveDropdown.Close()
+			State.ActiveDropdown = nil
+		end
+		if State.ActiveColorPicker then
+			State.ActiveColorPicker.Close()
+			State.ActiveColorPicker = nil
+		end
+		if currentOwner == owner and popup.Visible then
+			controller.Close()
+			State.ActiveKeybindMenu = nil
+			return
+		end
+		currentOwner = owner
+		refreshModes(activeMode or "TOGGLE")
+
+		local overlayPos = State.OverlayLayer.AbsolutePosition
+		local aPos = anchorObj.AbsolutePosition
+		local aSize = anchorObj.AbsoluteSize
+		local popX = aPos.X - overlayPos.X
+		local popY = (aPos.Y - overlayPos.Y) + aSize.Y + 2
+		local targetH = #modes * 20
+
+		animToken = animToken + 1
+		popup.Position = UDim2.fromOffset(popX, popY)
+		popup.Size = UDim2.fromOffset(92, 0)
+		popup.Visible = true
+		State.ActiveKeybindMenu = controller
+		Utilities.Tween(popup, 0.12, { Size = UDim2.fromOffset(92, targetH) })
+	end
+
+	return controller
 end
 
 function Widgets.CreateColorPickerPopup()
@@ -740,29 +871,45 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 	return obj
 end
 
-function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase)
+function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, defaultMode)
 	local currentKey = defaultKey
+	local currentMode = string.upper(tostring(defaultMode or "TOGGLE"))
 	local listening = false
+	local held = false
+	local toggled = false
+	local suppressRightMenu = false
 
 	local badge = Utilities.Create("TextButton", {
 		Parent = parent,
 		AutoButtonColor = false,
-		Size = UDim2.fromOffset(38, 13),
+		Size = UDim2.fromOffset(28, 13),
 		BackgroundColor3 = Theme.RecessedBg,
 		BorderSizePixel = 0,
 		Font = Theme.FontSemibold,
 		TextSize = 10,
-		TextColor3 = Theme.TextRegular,
-		Text = "[" .. Utilities.InputToString(currentKey) .. "]",
+		TextColor3 = Theme.TextActive,
+		Text = "",
 		ZIndex = zBase or 4,
 	})
 	local stroke = Utilities.ApplyBorder(badge, Theme.RecessedBorder, 1)
 
 	local function resizeBadge()
-		local display = listening and "[...]" or ("[" .. Utilities.InputToString(currentKey) .. "]")
+		local display = ""
+		if listening then
+			display = "..."
+		elseif currentKey ~= nil then
+			local keyText = Utilities.InputToString(currentKey)
+			if keyText ~= "None" then
+				display = keyText
+			end
+		end
 		badge.Text = display
-		local bounds = Services.TextService:GetTextSize(display, 10, Theme.FontSemibold, Vector2.new(200, 20))
-		badge.Size = UDim2.fromOffset(math.max(30, bounds.X + 10), 13)
+		if display == "" then
+			badge.Size = UDim2.fromOffset(28, 13)
+		else
+			local bounds = Services.TextService:GetTextSize(display, 10, Theme.FontSemibold, Vector2.new(200, 20))
+			badge.Size = UDim2.fromOffset(math.max(28, bounds.X + 10), 13)
+		end
 	end
 	resizeBadge()
 
@@ -771,7 +918,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase)
 
 	function obj.SetListening(flag)
 		listening = flag
-		badge.TextColor3 = listening and Theme.Accent or (currentKey and Theme.TextActive or Theme.TextRegular)
+		badge.TextColor3 = listening and Theme.Accent or Theme.TextActive
 		stroke.Color = listening and Theme.Accent or Theme.RecessedBorder
 		resizeBadge()
 	end
@@ -787,22 +934,38 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase)
 			or input.UserInputType == Enum.UserInputType.MouseButton2
 			or input.UserInputType == Enum.UserInputType.MouseButton3 then
 			currentKey = input.UserInputType
+			if input.UserInputType == Enum.UserInputType.MouseButton2 then
+				suppressRightMenu = true
+				task.defer(function()
+					suppressRightMenu = false
+				end)
+			end
 		end
+		held = false
+		toggled = false
 		obj.SetListening(false)
 		if callback then
-			callback(currentKey)
+			callback(currentKey, currentMode)
 		end
 	end
 
-	function obj.Set(keyInput)
-		if typeof(keyInput) == "string" then
+	function obj.Set(keyInput, modeInput)
+		if type(keyInput) == "table" then
+			currentKey = type(keyInput.Key) == "string" and Utilities.StringToInput(keyInput.Key) or keyInput.Key
+			if keyInput.Mode then
+				currentMode = string.upper(tostring(keyInput.Mode))
+			end
+		elseif typeof(keyInput) == "string" then
 			currentKey = Utilities.StringToInput(keyInput)
 		else
 			currentKey = keyInput
 		end
+		if modeInput then
+			currentMode = string.upper(tostring(modeInput))
+		end
 		obj.SetListening(false)
 		if callback then
-			callback(currentKey)
+			callback(currentKey, currentMode)
 		end
 	end
 
@@ -810,7 +973,66 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase)
 		return currentKey
 	end
 
+	function obj.GetMode()
+		return currentMode
+	end
+
+	function obj.SetMode(mode)
+		currentMode = string.upper(tostring(mode or "TOGGLE"))
+		if currentMode == "FORCE OFF" then
+			toggled = false
+			held = false
+		end
+		if callback then
+			callback(currentKey, currentMode)
+		end
+	end
+
+	function obj.IsActive()
+		if currentMode == "ALWAYS ON" then
+			return true
+		elseif currentMode == "FORCE OFF" then
+			return false
+		elseif currentMode == "HOLD" then
+			return held
+		elseif currentMode == "TOGGLE" then
+			return toggled
+		end
+		return false
+	end
+
+	function obj.HandleInputBegan(input)
+		if not currentKey then
+			return
+		end
+		local matched = (input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == currentKey)
+			or (input.UserInputType == currentKey)
+		if matched then
+			held = true
+			if currentMode == "TOGGLE" then
+				toggled = not toggled
+			end
+		end
+	end
+
+	function obj.HandleInputEnded(input)
+		if not currentKey then
+			return
+		end
+		local matched = (input.UserInputType == Enum.UserInputType.Keyboard and input.KeyCode == currentKey)
+			or (input.UserInputType == currentKey)
+		if matched then
+			held = false
+		end
+	end
+
+	table.insert(State.Keybinds, obj)
+
 	Utilities.Track(badge.MouseButton1Click:Connect(function()
+		if State.ActiveKeybindMenu then
+			State.ActiveKeybindMenu.Close()
+			State.ActiveKeybindMenu = nil
+		end
 		if State.ListeningKeybind and State.ListeningKeybind ~= obj then
 			State.ListeningKeybind.SetListening(false)
 		end
@@ -820,6 +1042,20 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase)
 		else
 			obj.SetListening(true)
 			State.ListeningKeybind = obj
+		end
+	end))
+
+	Utilities.Track(badge.MouseButton2Click:Connect(function()
+		if suppressRightMenu then
+			suppressRightMenu = false
+			return
+		end
+		if listening then
+			obj.SetListening(false)
+			State.ListeningKeybind = nil
+		end
+		if State.KeybindMenuPopup then
+			State.KeybindMenuPopup.Open(obj, badge, currentMode)
 		end
 	end))
 
@@ -1063,14 +1299,18 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				rightTray,
 				kbOpts.Default,
 				kbOpts.Callback,
-				5
+				5,
+				kbOpts.Mode
 			)
 			toggle.Keybind = kb
 			if kbOpts.Flag then
 				Utilities.RegisterFlag(kbOpts.Flag, {
 					Type = "Keybind",
 					Get = function()
-						return Utilities.InputToString(kb.Get())
+						return {
+							Key = Utilities.InputToString(kb.Get()),
+							Mode = kb.GetMode(),
+						}
 					end,
 					Set = function(val)
 						kb.Set(val)
@@ -1750,7 +1990,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 3,
 		})
 
-		local kb = Widgets.CreateKeybindBadge(row, opts.Default, opts.Callback, 5)
+		local kb = Widgets.CreateKeybindBadge(row, opts.Default, opts.Callback, 5, opts.Mode)
 		kb.Button.AnchorPoint = Vector2.new(1, 0.5)
 		kb.Button.Position = UDim2.new(1, 0, 0.5, 0)
 
@@ -1758,7 +1998,10 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Utilities.RegisterFlag(opts.Flag, {
 				Type = "Keybind",
 				Get = function()
-					return Utilities.InputToString(kb.Get())
+					return {
+						Key = Utilities.InputToString(kb.Get()),
+						Mode = kb.GetMode(),
+					}
 				end,
 				Set = function(val)
 					kb.Set(val)
@@ -2545,6 +2788,7 @@ function WindowModule.Create(opts)
 	State.OverlayLayer = overlayLayer
 
 	State.ColorPickerPopup = Widgets.CreateColorPickerPopup()
+	State.KeybindMenuPopup = Widgets.CreateKeybindMenuPopup()
 
 	local toastHolder = Utilities.Create("Frame", {
 		Parent = overlayLayer,
@@ -3325,6 +3569,7 @@ function WindowModule.Create(opts)
 		end
 		table.clear(State.Connections)
 		table.clear(State.Flags)
+		table.clear(State.Keybinds)
 		if screenGui then
 			screenGui:Destroy()
 		end
@@ -3365,6 +3610,9 @@ function WindowModule.Create(opts)
 			State.ActiveSlider = nil
 			State.ActivePickerDrag = nil
 		end
+		for _, kb in ipairs(State.Keybinds) do
+			kb.HandleInputEnded(input)
+		end
 	end))
 
 	Utilities.Track(Services.UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -3380,12 +3628,18 @@ function WindowModule.Create(opts)
 			end
 		end
 
+		if not gameProcessed then
+			for _, kb in ipairs(State.Keybinds) do
+				kb.HandleInputBegan(input)
+			end
+		end
+
 		if not gameProcessed and input.KeyCode == State.ToggleKey then
 			windowObj:SetVisible(not State.Visible)
 			return
 		end
 
-		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.MouseButton2 then
 			local pos = Vector2.new(input.Position.X, input.Position.Y)
 			local capturedDropdown = State.ActiveDropdown
 			if capturedDropdown and capturedDropdown.Popup.Visible then
@@ -3407,6 +3661,19 @@ function WindowModule.Create(opts)
 						if State.ActiveColorPicker == capturedPicker and capturedPicker.GetOwner() == capturedOwner and not Utilities.IsInsideGui(capturedPicker.Frame, pos) then
 							capturedPicker.Close()
 							State.ActiveColorPicker = nil
+						end
+					end)
+				end
+			end
+			local capturedKbMenu = State.ActiveKeybindMenu
+			if capturedKbMenu and capturedKbMenu.Frame.Visible then
+				local capturedKbOwner = capturedKbMenu.GetOwner()
+				local insideKbOwner = capturedKbOwner and Utilities.IsInsideGui(capturedKbOwner.Button, pos)
+				if not Utilities.IsInsideGui(capturedKbMenu.Frame, pos) and not insideKbOwner then
+					task.defer(function()
+						if State.ActiveKeybindMenu == capturedKbMenu and capturedKbMenu.GetOwner() == capturedKbOwner and not Utilities.IsInsideGui(capturedKbMenu.Frame, pos) then
+							capturedKbMenu.Close()
+							State.ActiveKeybindMenu = nil
 						end
 					end)
 				end
