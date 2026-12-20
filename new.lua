@@ -59,6 +59,8 @@ local State = {
 	ToastHolder = nil,
 	Visible = true,
 	ToggleKey = Enum.KeyCode.Insert,
+	WeaponFont = nil,
+	WeaponFontAttempted = false,
 }
 
 local Utilities = {}
@@ -275,6 +277,49 @@ end
 
 function Utilities.IsValidAsset(icon)
 	return type(icon) == "string" and icon ~= "" and icon ~= "rbxassetid://0"
+end
+
+function Utilities.LoadWeaponFont()
+	if State.WeaponFontAttempted then
+		return State.WeaponFont
+	end
+	State.WeaponFontAttempted = true
+	local ok, loadedFont = pcall(function()
+		local getAsset = getcustomasset or getsynasset
+		if not getAsset or not writefile then
+			return nil
+		end
+		local ttfPath = "fatality_undefeated.ttf"
+		local jsonPath = "fatality_undefeated.json"
+		if not isfile or not isfile(ttfPath) then
+			local raw = game:HttpGet("https://raw.githubusercontent.com/AJWOLF321/Misc/main/Assets/undefeated.ttf")
+			if type(raw) == "string" and #raw > 100 then
+				writefile(ttfPath, raw)
+			end
+		end
+		local ttfUri = getAsset(ttfPath)
+		if type(ttfUri) ~= "string" or ttfUri == "" then
+			return nil
+		end
+		local payload = Services.HttpService:JSONEncode({
+			name = "Undefeated",
+			faces = {
+				{
+					name = "Regular",
+					weight = 400,
+					style = "normal",
+					assetId = ttfUri,
+				},
+			},
+		})
+		writefile(jsonPath, payload)
+		local jsonUri = getAsset(jsonPath)
+		return Font.new(jsonUri, Enum.FontWeight.Regular, Enum.FontStyle.Normal)
+	end)
+	if ok and loadedFont then
+		State.WeaponFont = loadedFont
+	end
+	return State.WeaponFont
 end
 
 function Utilities.IsInsideGui(guiObject, pos)
@@ -598,13 +643,16 @@ function Widgets.CreateColorPickerPopup()
 		currentAlpha = alpha or 1
 
 		local guiSize = State.OverlayLayer.AbsoluteSize
+		local overlayPos = State.OverlayLayer.AbsolutePosition
 		local aPos = anchorObj.AbsolutePosition
 		local aSize = anchorObj.AbsoluteSize
-		local targetX = math.clamp(aPos.X + aSize.X + 8, 8, math.max(8, guiSize.X - popup.Size.X.Offset - 8))
+		local relX = aPos.X - overlayPos.X
+		local relY = aPos.Y - overlayPos.Y
+		local targetX = math.clamp(relX + aSize.X + 8, 8, math.max(8, guiSize.X - popup.Size.X.Offset - 8))
 		if targetX + popup.Size.X.Offset > guiSize.X - 8 then
-			targetX = math.max(8, aPos.X - popup.Size.X.Offset - 8)
+			targetX = math.max(8, relX - popup.Size.X.Offset - 8)
 		end
-		local targetY = math.clamp(aPos.Y, 8, math.max(8, guiSize.Y - popup.Size.Y.Offset - 8))
+		local targetY = math.clamp(relY, 8, math.max(8, guiSize.Y - popup.Size.Y.Offset - 8))
 		popup.Position = UDim2.fromOffset(targetX, targetY)
 		popup.Visible = true
 		shadow.Visible = true
@@ -1394,10 +1442,21 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		dropdown.Frame = holder
 		dropdown.Trigger = boxRow
 		dropdown.Popup = popup
+		local animToken = 0
 
 		function dropdown.Close()
+			if not isOpen and not popup.Visible then
+				return
+			end
 			isOpen = false
-			popup.Visible = false
+			animToken = animToken + 1
+			local closeToken = animToken
+			local tw = Utilities.Tween(popup, 0.1, { Size = UDim2.fromOffset(popup.Size.X.Offset, 0) })
+			tw.Completed:Connect(function()
+				if animToken == closeToken and not isOpen then
+					popup.Visible = false
+				end
+			end)
 		end
 
 		local function rebuildOptions()
@@ -1453,9 +1512,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end))
 			end
 
-			local totalH = math.min(#items * 20, 140)
 			listScroll.CanvasSize = UDim2.fromOffset(0, #items * 20)
-			popup.Size = UDim2.fromOffset(boxRow.AbsoluteSize.X > 0 and boxRow.AbsoluteSize.X or 200, totalH)
 			refreshOptionStates()
 		end
 
@@ -1519,17 +1576,17 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			rebuildOptions()
 			local bPos = boxRow.AbsolutePosition
 			local bSize = boxRow.AbsoluteSize
-			local viewH = State.OverlayLayer.AbsoluteSize.Y
+			local overlayPos = State.OverlayLayer.AbsolutePosition
 			local popH = math.min(#items * 20, 140)
-			local popY = bPos.Y + bSize.Y + 2
-			if popY + popH > viewH - 8 then
-				popY = math.max(8, bPos.Y - popH - 2)
-			end
-			popup.Size = UDim2.fromOffset(bSize.X, popH)
-			popup.Position = UDim2.fromOffset(bPos.X, popY)
+			local popX = bPos.X - overlayPos.X
+			local popY = (bPos.Y - overlayPos.Y) + bSize.Y + 2
+			animToken = animToken + 1
+			popup.Position = UDim2.fromOffset(popX, popY)
+			popup.Size = UDim2.fromOffset(bSize.X, 0)
 			popup.Visible = true
 			isOpen = true
 			State.ActiveDropdown = dropdown
+			Utilities.Tween(popup, 0.14, { Size = UDim2.fromOffset(bSize.X, popH) })
 		end))
 
 		rebuildOptions()
@@ -3072,10 +3129,15 @@ function WindowModule.Create(opts)
 					end
 				end
 
+				local weaponFont = Utilities.LoadWeaponFont()
+
 				for idx, wInfo in ipairs(weaponItems) do
 					local wName = type(wInfo) == "table" and (wInfo.Name or ("Weapon " .. idx)) or tostring(wInfo)
 					local wShort = type(wInfo) == "table" and (wInfo.ShortName or wName) or wName
 					local wIcon = type(wInfo) == "table" and (wInfo.Icon or "") or ""
+					local wGlyph = type(wInfo) == "table" and (wInfo.Glyph or "") or ""
+					local useGlyph = weaponFont ~= nil and wGlyph ~= ""
+					local useImg = (not useGlyph) and Utilities.IsValidAsset(wIcon)
 
 					local slotBtn = Utilities.Create("TextButton", {
 						Parent = barFrame,
@@ -3088,6 +3150,22 @@ function WindowModule.Create(opts)
 						ZIndex = 5,
 					})
 
+					local glyphLabel = nil
+					if useGlyph then
+						glyphLabel = Utilities.Create("TextLabel", {
+							Parent = slotBtn,
+							Name = "Glyph",
+							Size = UDim2.new(1, -6, 1, -4),
+							Position = UDim2.fromOffset(3, 0),
+							BackgroundTransparency = 1,
+							FontFace = weaponFont,
+							TextSize = 24,
+							TextColor3 = Theme.TextInactive,
+							Text = wGlyph,
+							ZIndex = 6,
+						})
+					end
+
 					local img = Utilities.Create("ImageLabel", {
 						Parent = slotBtn,
 						Name = "Silhouette",
@@ -3098,6 +3176,7 @@ function WindowModule.Create(opts)
 						Image = wIcon,
 						ImageColor3 = Theme.TextInactive,
 						ScaleType = Enum.ScaleType.Fit,
+						Visible = useImg,
 						ZIndex = 6,
 					})
 
@@ -3111,7 +3190,7 @@ function WindowModule.Create(opts)
 						TextSize = 10,
 						TextColor3 = Theme.TextInactive,
 						Text = string.upper(wShort),
-						Visible = not Utilities.IsValidAsset(wIcon),
+						Visible = (not useGlyph) and (not useImg),
 						ZIndex = 6,
 					})
 
@@ -3149,6 +3228,9 @@ function WindowModule.Create(opts)
 
 					local function updateSlotVisual(active)
 						local col = active and Theme.TextActive or (slotObj.Hovered and Theme.Accent or Theme.TextInactive)
+						if glyphLabel then
+							Utilities.Tween(glyphLabel, 0.12, { TextColor3 = col })
+						end
 						Utilities.Tween(img, 0.12, { ImageColor3 = col })
 						Utilities.Tween(fallbackLabel, 0.12, { TextColor3 = col })
 						activeLine.Visible = active
