@@ -3971,12 +3971,19 @@ function WindowModule.Create(opts)
 
 		local function updateTabAppearance(active)
 			local targetColor = active and Theme.TextActive or (tabObj.Hovered and Theme.Accent or Theme.TextInactive)
-			local bgTrans = tabObj.Hovered and 0.25 or 1
+			local showGlow = (not active) and tabObj.Hovered
+			local bgTrans = showGlow and 0.25 or 1
 			Utilities.Tween(textLabel, 0.14, { TextColor3 = targetColor })
 			if iconLabel then
 				Utilities.Tween(iconLabel, 0.14, { ImageColor3 = targetColor })
 			end
-			Utilities.Tween(tabBg, 0.14, { BackgroundTransparency = bgTrans })
+			if active then
+				tabBg.Visible = false
+				tabBg.BackgroundTransparency = 1
+			else
+				tabBg.Visible = true
+				Utilities.Tween(tabBg, 0.14, { BackgroundTransparency = bgTrans })
+			end
 			underline.Visible = active
 		end
 
@@ -4138,13 +4145,20 @@ function WindowModule.Create(opts)
 
 				local function updateSlotVisual(active)
 					local col = active and Theme.TextActive or (slotObj.Hovered and Color3.fromHex("D4CEF0") or Theme.TextInactive)
-					local bgTrans = slotObj.Hovered and 0.25 or 1
+					local showGlow = (not active) and slotObj.Hovered
+					local bgTrans = showGlow and 0.25 or 1
 					if glyphLabel then
 						Utilities.Tween(glyphLabel, 0.12, { TextColor3 = col })
 					end
 					Utilities.Tween(img, 0.12, { ImageColor3 = col })
 					Utilities.Tween(fallbackLabel, 0.12, { TextColor3 = col })
-					Utilities.Tween(slotBg, 0.12, { BackgroundTransparency = bgTrans })
+					if active then
+						slotBg.Visible = false
+						slotBg.BackgroundTransparency = 1
+					else
+						slotBg.Visible = true
+						Utilities.Tween(slotBg, 0.12, { BackgroundTransparency = bgTrans })
+					end
 					activeLine.Visible = active
 				end
 
