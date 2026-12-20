@@ -17,6 +17,7 @@ local Theme = {
 	GroupboxBorder = Color3.fromHex("2F2A57"),
 	RecessedBg = Color3.fromHex("141029"),
 	RecessedBorder = Color3.fromHex("322C5C"),
+	RecessedBorderHover = Color3.fromHex("6B63AB"),
 	Accent = Color3.fromHex("EB055A"),
 	AccentTop = Color3.fromHex("F5186B"),
 	AccentBottom = Color3.fromHex("B50747"),
@@ -378,7 +379,7 @@ function Widgets.CreateKeybindMenuPopup()
 			local active = modeName == activeMode
 			btn.TextColor3 = active and Theme.Accent or Theme.TextRegular
 			btn.Font = active and Theme.FontSemibold or Theme.FontRegular
-			btn.BackgroundColor3 = active and Theme.RecessedBg or Theme.GroupboxBg
+			btn.BackgroundTransparency = 1
 		end
 	end
 
@@ -398,7 +399,7 @@ function Widgets.CreateKeybindMenuPopup()
 		local btn = Utilities.Create("TextButton", {
 			Parent = popup,
 			Size = UDim2.new(1, 0, 0, 20),
-			BackgroundColor3 = Theme.GroupboxBg,
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = Theme.FontRegular,
@@ -412,12 +413,17 @@ function Widgets.CreateKeybindMenuPopup()
 		modeButtons[modeName] = btn
 
 		Utilities.Track(btn.MouseEnter:Connect(function()
-			btn.BackgroundColor3 = Theme.HeaderTop
+			local isActive = currentOwner and currentOwner.GetMode() == modeName
+			if not isActive then
+				Utilities.Tween(btn, 0.08, { TextColor3 = Theme.TextActive })
+			end
 		end))
 
 		Utilities.Track(btn.MouseLeave:Connect(function()
 			local isActive = currentOwner and currentOwner.GetMode() == modeName
-			btn.BackgroundColor3 = isActive and Theme.RecessedBg or Theme.GroupboxBg
+			if not isActive then
+				Utilities.Tween(btn, 0.08, { TextColor3 = Theme.TextRegular })
+			end
 		end))
 
 		Utilities.Track(btn.MouseButton1Click:Connect(function()
@@ -1163,7 +1169,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		})
-		Utilities.ApplyBorder(box, Theme.RecessedBorder, 1)
+		local boxStroke = Utilities.ApplyBorder(box, Theme.RecessedBorder, 1)
 
 		local fill = Utilities.Create("Frame", {
 			Parent = box,
@@ -1215,7 +1221,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local function updateVisual()
 			fill.Visible = enabled
 			local targetColor = enabled and Theme.TextActive or (hovered and Theme.TextActive or Theme.TextRegular)
+			local targetBorder = hovered and Theme.RecessedBorderHover or Theme.RecessedBorder
 			Utilities.Tween(label, 0.1, { TextColor3 = targetColor })
+			Utilities.Tween(boxStroke, 0.1, { Color = targetBorder })
 		end
 
 		Utilities.Track(clickArea.MouseEnter:Connect(function()
@@ -1534,9 +1542,10 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			selected = opts.Default or items[1] or "None"
 		end
 
+		local ddHeight = opts.Height or 20
 		local holder = Utilities.Create("Frame", {
 			Parent = container,
-			Size = UDim2.new(1, 0, 0, hasLabel and 37 or 21),
+			Size = opts.Width and UDim2.fromOffset(opts.Width, hasLabel and (16 + ddHeight + 1) or (ddHeight + 1)) or UDim2.new(1, 0, 0, hasLabel and (16 + ddHeight + 1) or (ddHeight + 1)),
 			BackgroundTransparency = 1,
 			ZIndex = 3,
 		})
@@ -1560,7 +1569,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Parent = holder,
 			Text = "",
 			AutoButtonColor = false,
-			Size = UDim2.new(1, 0, 0, 20),
+			Size = UDim2.new(1, 0, 0, ddHeight),
 			Position = UDim2.fromOffset(0, hasLabel and 16 or 0),
 			BackgroundColor3 = Theme.RecessedBg,
 			BorderSizePixel = 0,
@@ -1570,7 +1579,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local valueLabel = Utilities.Create("TextLabel", {
 			Parent = boxRow,
-			Size = UDim2.new(1, -28, 1, 0),
+			Size = UDim2.new(1, -(ddHeight + 8), 1, 0),
 			Position = UDim2.fromOffset(8, 0),
 			BackgroundTransparency = 1,
 			Font = Theme.FontRegular,
@@ -1586,18 +1595,19 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Parent = boxRow,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
-			Size = UDim2.fromOffset(20, 20),
+			Size = UDim2.fromOffset(ddHeight, ddHeight),
 			BorderSizePixel = 0,
 			ZIndex = 5,
 		})
 		Utilities.ApplyPinkGradient(arrowBtn, true)
 
+		local barStartY = math.floor((ddHeight - 7) / 2)
 		for barIndex = 0, 2 do
 			Utilities.Create("Frame", {
 				Parent = arrowBtn,
 				AnchorPoint = Vector2.new(0.5, 0),
 				Size = UDim2.fromOffset(10, 1),
-				Position = UDim2.new(0.5, 0, 0, 6 + barIndex * 3),
+				Position = UDim2.new(0.5, 0, 0, barStartY + barIndex * 3),
 				BackgroundColor3 = Theme.TextActive,
 				BorderSizePixel = 0,
 				ZIndex = 7,
@@ -1828,22 +1838,41 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 	function groupbox:AddButton(opts)
 		opts = opts or {}
 		local callback = opts.Callback
+		local btnHeight = opts.Height or 22
 
 		local btn = Utilities.Create("TextButton", {
 			Parent = container,
-			Size = UDim2.new(1, 0, 0, opts.Height or 22),
+			Size = opts.Width and UDim2.fromOffset(opts.Width, btnHeight) or UDim2.new(1, 0, 0, btnHeight),
+			BackgroundColor3 = Theme.RecessedBg,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
-			Font = Theme.FontSemibold,
-			TextSize = 12,
-			TextColor3 = Theme.TextActive,
-			Text = opts.Text or "Button",
+			Text = "",
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(btn, Theme.AccentBottom, 1)
-		local grad = Utilities.ApplyPinkGradient(btn, true)
+		local outerStroke = Utilities.ApplyBorder(btn, Theme.RecessedBorder, 1)
+
+		local innerFill = Utilities.Create("Frame", {
+			Parent = btn,
+			Size = UDim2.new(1, -2, 1, -2),
+			Position = UDim2.fromOffset(1, 1),
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		})
+		local grad = Utilities.ApplyPinkGradient(innerFill, true)
+
+		local btnLabel = Utilities.Create("TextLabel", {
+			Parent = btn,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = Theme.FontSemibold,
+			TextSize = 11,
+			TextColor3 = Theme.TextActive,
+			Text = opts.Text or "Button",
+			ZIndex = 7,
+		})
 
 		Utilities.Track(btn.MouseEnter:Connect(function()
+			Utilities.Tween(outerStroke, 0.1, { Color = Theme.RecessedBorderHover })
 			grad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Theme.AccentHighlight),
 				ColorSequenceKeypoint.new(1, Theme.Accent),
@@ -1851,6 +1880,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		end))
 
 		Utilities.Track(btn.MouseLeave:Connect(function()
+			Utilities.Tween(outerStroke, 0.1, { Color = Theme.RecessedBorder })
 			grad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Theme.AccentTop),
 				ColorSequenceKeypoint.new(1, Theme.AccentBottom),
@@ -1881,7 +1911,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		buttonObj.Button = btn
 
 		function buttonObj:SetText(txt)
-			btn.Text = tostring(txt)
+			btnLabel.Text = tostring(txt)
 		end
 
 		function buttonObj:Fire()
@@ -2345,10 +2375,10 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local camSettings = {
 			FOV = opts.FOV or 40,
-			Zoom = opts.Zoom or 1.28,
+			Zoom = opts.Zoom or 1.72,
 			Yaw = opts.Yaw or 18,
 			Pitch = opts.Pitch or 5,
-			Offset = opts.Offset or Vector3.new(0, 0, 0),
+			Offset = opts.Offset or Vector3.new(0, 0.08, 0),
 			AutoRotate = opts.AutoRotate == true,
 			AutoRotateSpeed = opts.AutoRotateSpeed or 26,
 			DragRotate = opts.DragRotate ~= false,
@@ -2961,20 +2991,23 @@ function WindowModule.Create(opts)
 		return { col1, col2, col3 }
 	end
 
-	local configGroupbox = Widgets.BuildGroupbox(configHolder, "Config", {
+	local configGroupbox = Widgets.BuildGroupbox(configHolder, "Configs", {
 		Height = Theme.ConfigHeight,
-		ItemPadding = 4,
+		ItemPadding = 5,
 	})
-	configGroupbox.Container.Position = UDim2.fromOffset(10, 9)
+	configGroupbox.Container.Position = UDim2.fromOffset(10, 10)
 	configGroupbox.Container.Size = UDim2.new(1, -20, 1, -14)
 	local configSlot = configGroupbox:AddDropdown({
 		Text = "Slot",
+		Width = 114,
+		Height = 18,
 		Items = { "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5" },
 		Default = "Slot 1",
 	})
 	configGroupbox:AddButton({
 		Text = "Load config",
-		Height = 19,
+		Width = 114,
+		Height = 20,
 		Callback = function()
 			local slot = configSlot:Get()
 			if windowObj.OnConfigLoad then
@@ -2982,22 +3015,23 @@ function WindowModule.Create(opts)
 			end
 			if State.Configs[slot] then
 				windowObj:ApplySerializedConfig(State.Configs[slot])
-				windowObj:Notify("Config", "Loaded " .. tostring(slot), 2.5)
+				windowObj:Notify("Configs", "Loaded " .. tostring(slot), 2.5)
 			else
-				windowObj:Notify("Config", "No saved data in " .. tostring(slot), 2.5)
+				windowObj:Notify("Configs", "No saved data in " .. tostring(slot), 2.5)
 			end
 		end,
 	})
 	configGroupbox:AddButton({
 		Text = "Save config",
-		Height = 19,
+		Width = 114,
+		Height = 20,
 		Callback = function()
 			local slot = configSlot:Get()
 			State.Configs[slot] = windowObj:ExportSerializedConfig()
 			if windowObj.OnConfigSave then
 				windowObj.OnConfigSave(slot)
 			end
-			windowObj:Notify("Config", "Saved " .. tostring(slot), 2.5)
+			windowObj:Notify("Configs", "Saved " .. tostring(slot), 2.5)
 		end,
 	})
 	windowObj.ConfigGroupbox = configGroupbox
