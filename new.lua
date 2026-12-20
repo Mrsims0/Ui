@@ -37,8 +37,8 @@ local Theme = {
 	BorderThickness = 3,
 	HeaderHeight = 56,
 	SubTabHeight = 28,
-	LogoTextSize = 26,
-	TabTextSize = 16,
+	LogoTextSize = 21,
+	TabTextSize = 14,
 	OuterPadding = 14,
 	ColumnGap = 16,
 	Col1Width = 238,
@@ -3484,8 +3484,8 @@ function WindowModule.Create(opts)
 	local logoHolder = Utilities.Create("Frame", {
 		Parent = header,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.fromOffset(156, 40),
-		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(118, 34),
+		Position = UDim2.new(0, 18, 0.5, 0),
 		BackgroundTransparency = 1,
 		ClipsDescendants = true,
 		ZIndex = 4,
@@ -3497,7 +3497,7 @@ function WindowModule.Create(opts)
 			Parent = logoHolder,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(172, 172),
+			Size = UDim2.fromOffset(124, 124),
 			BackgroundTransparency = 1,
 			Image = logoAsset,
 			ScaleType = Enum.ScaleType.Fit,
@@ -3525,8 +3525,8 @@ function WindowModule.Create(opts)
 
 	local tabContainer = Utilities.Create("Frame", {
 		Parent = header,
-		Size = UDim2.new(1, -188, 1, 0),
-		Position = UDim2.fromOffset(178, 0),
+		Size = UDim2.new(1, -170, 1, 0),
+		Position = UDim2.fromOffset(156, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 	})
@@ -3535,7 +3535,7 @@ function WindowModule.Create(opts)
 		FillDirection = Enum.FillDirection.Horizontal,
 		VerticalAlignment = Enum.VerticalAlignment.Center,
 		SortOrder = Enum.SortOrder.LayoutOrder,
-		Padding = UDim.new(0, 24),
+		Padding = UDim.new(0, 14),
 	})
 
 	local contentArea = Utilities.Create("Frame", {
@@ -3861,7 +3861,7 @@ function WindowModule.Create(opts)
 
 		local textBounds = Services.TextService:GetTextSize(tabName, Theme.TabTextSize, Theme.FontBold, Vector2.new(300, 30))
 		local contentWidth = textBounds.X + (hasIconSlot and 20 or 0)
-		local btnWidth = contentWidth + 8
+		local btnWidth = contentWidth + 6
 
 		local tabBtn = Utilities.Create("TextButton", {
 			Parent = tabContainer,
@@ -3913,7 +3913,7 @@ function WindowModule.Create(opts)
 		local underline = Utilities.Create("Frame", {
 			Parent = tabBtn,
 			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0.5, 11),
+			Position = UDim2.new(0.5, 0, 0.5, 10),
 			Size = UDim2.fromOffset(contentWidth + 2, 2),
 			BackgroundColor3 = Theme.Accent,
 			BorderSizePixel = 0,
