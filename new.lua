@@ -2383,10 +2383,11 @@ function WindowModule.Create(opts)
 		tabOpts = tabOpts or {}
 		local tabName = string.upper(tostring(tabOpts.Name or "TAB"))
 		local tabIcon = tabOpts.Icon
-		local hasIconSlot = type(tabIcon) == "string" and tabIcon ~= ""
+		local hasIconSlot = Utilities.IsValidAsset(tabIcon)
 
 		local textBounds = Services.TextService:GetTextSize(tabName, 14, Theme.FontBold, Vector2.new(300, 30))
-		local btnWidth = textBounds.X + (hasIconSlot and 22 or 0) + 6
+		local contentWidth = textBounds.X + (hasIconSlot and 20 or 0)
+		local btnWidth = contentWidth + 8
 
 		local tabBtn = Utilities.Create("TextButton", {
 			Parent = tabContainer,
@@ -2405,7 +2406,7 @@ function WindowModule.Create(opts)
 				Parent = tabBtn,
 				Name = "Icon",
 				AnchorPoint = Vector2.new(0, 0.5),
-				Position = UDim2.new(0, 2, 0.5, 0),
+				Position = UDim2.new(0, 4, 0.5, 0),
 				Size = UDim2.fromOffset(15, 15),
 				BackgroundTransparency = 1,
 				Image = tabIcon,
@@ -2418,23 +2419,23 @@ function WindowModule.Create(opts)
 		local textLabel = Utilities.Create("TextLabel", {
 			Parent = tabBtn,
 			Name = "Title",
-			Size = UDim2.new(1, hasIconSlot and -20 or 0, 1, 0),
-			Position = UDim2.fromOffset(hasIconSlot and 20 or 0, 0),
+			Size = hasIconSlot and UDim2.fromOffset(textBounds.X, Theme.HeaderHeight) or UDim2.fromScale(1, 1),
+			Position = UDim2.fromOffset(hasIconSlot and 24 or 0, 0),
 			BackgroundTransparency = 1,
 			Font = Theme.FontBold,
 			TextSize = 14,
 			TextColor3 = Theme.TextInactive,
 			Text = tabName,
-			TextXAlignment = Enum.TextXAlignment.Center,
+			TextXAlignment = hasIconSlot and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
 			ZIndex = 5,
 		})
 
 		local underline = Utilities.Create("Frame", {
 			Parent = tabBtn,
 			Name = "Underline",
-			AnchorPoint = Vector2.new(0, 1),
-			Position = UDim2.new(0, 0, 1, 0),
-			Size = UDim2.new(1, 0, 0, 2),
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.new(0.5, 0, 1, 0),
+			Size = UDim2.fromOffset(contentWidth + 4, 2),
 			BackgroundColor3 = Theme.Accent,
 			BorderSizePixel = 0,
 			Visible = false,
@@ -2542,22 +2543,23 @@ function WindowModule.Create(opts)
 			local subBtn = Utilities.Create("TextButton", {
 				Parent = subTabList,
 				Name = "SubTab_" .. subName,
-				Size = UDim2.fromOffset(subBounds.X + 4, Theme.SubTabHeight),
+				Size = UDim2.fromOffset(subBounds.X + 6, Theme.SubTabHeight),
 				BackgroundTransparency = 1,
 				AutoButtonColor = false,
 				Font = Theme.FontBold,
 				TextSize = 12,
 				TextColor3 = Theme.TextInactive,
 				Text = subName,
+				TextXAlignment = Enum.TextXAlignment.Center,
 				LayoutOrder = #tabObj.SubTabs + 1,
 				ZIndex = 5,
 			})
 
 			local subUnderline = Utilities.Create("Frame", {
 				Parent = subBtn,
-				AnchorPoint = Vector2.new(0, 1),
-				Position = UDim2.new(0, 0, 1, 0),
-				Size = UDim2.new(1, 0, 0, 2),
+				AnchorPoint = Vector2.new(0.5, 1),
+				Position = UDim2.new(0.5, 0, 1, 0),
+				Size = UDim2.fromOffset(subBounds.X + 4, 2),
 				BackgroundColor3 = Theme.Accent,
 				BorderSizePixel = 0,
 				Visible = false,
@@ -2670,17 +2672,6 @@ function WindowModule.Create(opts)
 						ZIndex = 5,
 					})
 
-					if idx > 1 then
-						Utilities.Create("Frame", {
-							Parent = slotBtn,
-							Size = UDim2.new(0, 1, 1, -12),
-							Position = UDim2.fromOffset(0, 6),
-							BackgroundColor3 = Theme.GroupboxBorder,
-							BorderSizePixel = 0,
-							ZIndex = 5,
-						})
-					end
-
 					local img = Utilities.Create("ImageLabel", {
 						Parent = slotBtn,
 						Name = "Silhouette",
@@ -2710,9 +2701,9 @@ function WindowModule.Create(opts)
 
 					local activeLine = Utilities.Create("Frame", {
 						Parent = slotBtn,
-						AnchorPoint = Vector2.new(0, 1),
-						Position = UDim2.new(0, 4, 1, -1),
-						Size = UDim2.new(1, -8, 0, 2),
+						AnchorPoint = Vector2.new(0.5, 1),
+						Position = UDim2.new(0.5, 0, 1, 0),
+						Size = UDim2.new(1, -12, 0, 2),
 						BackgroundColor3 = Theme.Accent,
 						BorderSizePixel = 0,
 						Visible = false,
