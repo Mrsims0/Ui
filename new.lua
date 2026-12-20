@@ -137,7 +137,6 @@ function Utilities.ApplyPinkGradient(parent, addHighlight)
 	if addHighlight then
 		highlight = Utilities.Create("Frame", {
 			Parent = parent,
-			Name = "TopHighlight",
 			Size = UDim2.new(1, 0, 0, 1),
 			Position = UDim2.fromOffset(0, 0),
 			BackgroundColor3 = Theme.AccentHighlight,
@@ -396,7 +395,6 @@ function Widgets.CreateKeybindMenuPopup()
 	local modes = { "ALWAYS ON", "HOLD", "TOGGLE", "FORCE OFF" }
 	local popup = Utilities.Create("Frame", {
 		Parent = State.OverlayLayer,
-		Name = "KeybindModePopup",
 		Size = UDim2.fromOffset(92, 0),
 		BackgroundColor3 = Theme.GroupboxBg,
 		BorderSizePixel = 0,
@@ -1092,7 +1090,7 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 	return obj
 end
 
-function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, defaultMode)
+function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, defaultMode, stateCallback)
 	local currentKey = defaultKey
 	local currentMode = string.upper(tostring(defaultMode or "TOGGLE"))
 	local listening = false
@@ -1100,6 +1098,11 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 	local toggled = false
 	local suppressRightMenu = false
 	local badgeHovered = false
+	local lastReportedActive = nil
+	local stateListeners = {}
+	if stateCallback then
+		table.insert(stateListeners, stateCallback)
+	end
 
 	local normalBg = Color3.fromHex("1A1536")
 	local hoverBg = Color3.fromHex("0C091C")
@@ -1157,6 +1160,20 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 	local obj = {}
 	obj.Button = badge
 
+	local function notifyActiveState()
+		local isNow = obj.IsActive()
+		if lastReportedActive ~= isNow then
+			lastReportedActive = isNow
+			for _, fn in ipairs(stateListeners) do
+				fn(isNow, currentKey, currentMode)
+			end
+		end
+	end
+
+	function obj.OnStateChanged(fn)
+		table.insert(stateListeners, fn)
+	end
+
 	function obj.SetListening(flag)
 		listening = flag
 		updateBadgeAppearance()
@@ -1187,6 +1204,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 		if callback then
 			callback(currentKey, currentMode)
 		end
+		notifyActiveState()
 	end
 
 	function obj.Set(keyInput, modeInput)
@@ -1207,6 +1225,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 		if callback then
 			callback(currentKey, currentMode)
 		end
+		notifyActiveState()
 	end
 
 	function obj.Get()
@@ -1226,6 +1245,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 		if callback then
 			callback(currentKey, currentMode)
 		end
+		notifyActiveState()
 	end
 
 	function obj.IsActive()
@@ -1252,6 +1272,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 			if currentMode == "TOGGLE" then
 				toggled = not toggled
 			end
+			notifyActiveState()
 		end
 	end
 
@@ -1263,6 +1284,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 			or (input.UserInputType == currentKey)
 		if matched then
 			held = false
+			notifyActiveState()
 		end
 	end
 
@@ -1318,7 +1340,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 	local wrapper = Utilities.Create("Frame", {
 		Parent = parentColumn,
-		Name = "Groupbox_" .. tostring(title),
 		Size = UDim2.new(1, 0, 0, fixedHeight or 40),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -1329,7 +1350,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 	local bodyFrame = Utilities.Create("Frame", {
 		Parent = wrapper,
-		Name = "BoxBody",
 		Size = UDim2.new(1, 0, 1, -6),
 		Position = UDim2.fromOffset(0, 6),
 		BackgroundColor3 = Theme.GroupboxBg,
@@ -1341,7 +1361,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 	local titleCutout = Utilities.Create("TextLabel", {
 		Parent = wrapper,
-		Name = "TitleCutout",
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 14),
 		Position = UDim2.fromOffset(10, -1),
@@ -1362,7 +1381,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 	local container = Utilities.Create("Frame", {
 		Parent = bodyFrame,
-		Name = "Content",
 		Size = UDim2.new(1, -20, 1, -18),
 		Position = UDim2.fromOffset(10, 12),
 		BackgroundTransparency = 1,
@@ -1736,7 +1754,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				kbOpts.Default,
 				kbOpts.Callback,
 				5,
-				kbOpts.Mode
+				kbOpts.Mode,
+				kbOpts.StateCallback
 			)
 			toggle.Keybind = kb
 			if kbOpts.Flag then
@@ -2145,7 +2164,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local popup = Utilities.Create("Frame", {
 			Parent = State.OverlayLayer,
-			Name = "DropdownPopup",
 			Size = UDim2.fromOffset(180, 0),
 			BackgroundColor3 = Theme.GroupboxBg,
 			BorderSizePixel = 0,
@@ -2943,7 +2961,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		opts = opts or {}
 		local canvas = Utilities.Create("Frame", {
 			Parent = container,
-			Name = "PreviewCanvas",
 			Size = UDim2.new(1, 0, 0, opts.Height or 280),
 			BackgroundColor3 = Theme.RecessedBg,
 			BorderSizePixel = 0,
@@ -2954,7 +2971,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local viewport = Utilities.Create("ViewportFrame", {
 			Parent = canvas,
-			Name = "ModelViewport",
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -2967,31 +2983,260 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local worldModel = Utilities.Create("WorldModel", {
 			Parent = viewport,
-			Name = "PreviewWorld",
 		})
 
 		local camera = Utilities.Create("Camera", {
 			Parent = viewport,
-			Name = "PreviewCamera",
 			FieldOfView = opts.FOV or 40,
 		})
 		viewport.CurrentCamera = camera
 
+		local espOverlay = Utilities.Create("Frame", {
+			Parent = canvas,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ZIndex = 7,
+		})
+
+		local skelLines = {}
+		for i = 1, 15 do
+			skelLines[i] = Utilities.Create("Frame", {
+				Parent = espOverlay,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BorderSizePixel = 0,
+				Visible = false,
+				ZIndex = 7,
+			})
+		end
+
+		local boxFillFrame = Utilities.Create("Frame", {
+			Parent = espOverlay,
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 7,
+		})
+		local boxFillGrad = Utilities.Create("UIGradient", {
+			Parent = boxFillFrame,
+			Rotation = 90,
+		})
+
+		local function makeBoxEdge(z)
+			return Utilities.Create("Frame", {
+				Parent = espOverlay,
+				BackgroundColor3 = Color3.new(1, 1, 1),
+				BorderSizePixel = 0,
+				Visible = false,
+				ZIndex = z,
+			})
+		end
+
+		local boxOutEdges = {
+			Top = makeBoxEdge(8),
+			Bottom = makeBoxEdge(8),
+			Left = makeBoxEdge(8),
+			Right = makeBoxEdge(8),
+		}
+		local boxInEdges = {
+			Top = makeBoxEdge(8),
+			Bottom = makeBoxEdge(8),
+			Left = makeBoxEdge(8),
+			Right = makeBoxEdge(8),
+		}
+		local boxEdges = {
+			Top = makeBoxEdge(9),
+			Bottom = makeBoxEdge(9),
+			Left = makeBoxEdge(9),
+			Right = makeBoxEdge(9),
+		}
+		local boxLeftGrad = Utilities.Create("UIGradient", {
+			Parent = boxEdges.Left,
+			Rotation = 90,
+		})
+		local boxRightGrad = Utilities.Create("UIGradient", {
+			Parent = boxEdges.Right,
+			Rotation = 90,
+		})
+
+		local healthOutline = Utilities.Create("Frame", {
+			Parent = espOverlay,
+			BackgroundColor3 = Color3.new(0, 0, 0),
+			BorderSizePixel = 0,
+			Visible = false,
+			ZIndex = 9,
+		})
+		local healthFill = Utilities.Create("Frame", {
+			Parent = healthOutline,
+			AnchorPoint = Vector2.new(0, 1),
+			Position = UDim2.new(0, 1, 1, -1),
+			Size = UDim2.new(1, -2, 1, -2),
+			BackgroundColor3 = Color3.new(1, 1, 1),
+			BorderSizePixel = 0,
+			ZIndex = 10,
+		})
+		local healthGrad = Utilities.Create("UIGradient", {
+			Parent = healthFill,
+			Rotation = 90,
+		})
+		local healthText = Utilities.Create("TextLabel", {
+			Parent = espOverlay,
+			Size = UDim2.fromOffset(28, 11),
+			BackgroundTransparency = 1,
+			Font = Theme.FontBold,
+			TextSize = 9,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = Color3.new(0, 0, 0),
+			TextXAlignment = Enum.TextXAlignment.Right,
+			Text = "85",
+			Visible = false,
+			ZIndex = 11,
+		})
+
+		local nameLabel = Utilities.Create("TextLabel", {
+			Parent = espOverlay,
+			Size = UDim2.fromOffset(180, 13),
+			AnchorPoint = Vector2.new(0.5, 1),
+			BackgroundTransparency = 1,
+			Font = Theme.FontSemibold,
+			TextSize = 11,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = Color3.new(0, 0, 0),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = "Player",
+			Visible = false,
+			ZIndex = 10,
+		})
+
+		local weaponTextLabel = Utilities.Create("TextLabel", {
+			Parent = espOverlay,
+			Size = UDim2.fromOffset(180, 12),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Font = Theme.FontSemibold,
+			TextSize = 10,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = Color3.new(0, 0, 0),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = "AK-47",
+			Visible = false,
+			ZIndex = 10,
+		})
+
+		local weaponIconLabel = Utilities.Create("TextLabel", {
+			Parent = espOverlay,
+			Size = UDim2.fromOffset(180, 16),
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Font = Theme.FontSemibold,
+			TextSize = 14,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextStrokeTransparency = 0,
+			TextStrokeColor3 = Color3.new(0, 0, 0),
+			TextXAlignment = Enum.TextXAlignment.Center,
+			Text = "W",
+			Visible = false,
+			ZIndex = 10,
+		})
+
+		local flagLabels = {}
+		for i = 1, 6 do
+			flagLabels[i] = Utilities.Create("TextLabel", {
+				Parent = espOverlay,
+				Size = UDim2.fromOffset(70, 11),
+				BackgroundTransparency = 1,
+				Font = Theme.FontBold,
+				TextSize = 9,
+				TextColor3 = Color3.new(1, 1, 1),
+				TextStrokeTransparency = 0,
+				TextStrokeColor3 = Color3.new(0, 0, 0),
+				TextXAlignment = Enum.TextXAlignment.Left,
+				Text = "",
+				Visible = false,
+				ZIndex = 10,
+			})
+		end
+
 		local camSettings = {
 			FOV = opts.FOV or 40,
-			Zoom = opts.Zoom or 1.72,
+			Zoom = opts.Zoom or 2.15,
 			Yaw = opts.Yaw or 18,
 			Pitch = opts.Pitch or 5,
-			Offset = opts.Offset or Vector3.new(0, 0.08, 0),
+			Offset = opts.Offset or Vector3.new(0, 0.05, 0),
 			AutoRotate = opts.AutoRotate == true,
 			AutoRotateSpeed = opts.AutoRotateSpeed or 26,
 			DragRotate = opts.DragRotate ~= false,
 			DefaultAnimationId = opts.DefaultAnimationId,
 		}
 
+		local espState = {
+			Box = false,
+			BoxTopColor = Color3.new(1, 1, 1),
+			BoxTopTransparency = 0,
+			BoxBottomColor = Color3.new(1, 1, 1),
+			BoxBottomTransparency = 0,
+			BoxOutlineColor = Color3.new(0, 0, 0),
+			BoxOutlineTransparency = 0,
+			BoxFill = false,
+			BoxFillTopColor = Color3.new(1, 1, 1),
+			BoxFillTopTransparency = 0.75,
+			BoxFillBottomColor = Color3.new(1, 1, 1),
+			BoxFillBottomTransparency = 0.75,
+			HealthBar = false,
+			Health = 85,
+			HealthTopColor = Color3.fromRGB(0, 255, 0),
+			HealthTopTransparency = 0,
+			HealthBottomColor = Color3.fromRGB(255, 0, 0),
+			HealthBottomTransparency = 0,
+			Name = false,
+			NameText = nil,
+			NameColor = Color3.new(1, 1, 1),
+			NameTransparency = 0,
+			Weapon = false,
+			WeaponText = "AK-47",
+			WeaponIcon = "W",
+			WeaponModes = { Text = true, Icons = false },
+			WeaponColor = Color3.new(1, 1, 1),
+			WeaponTransparency = 0,
+			WeaponIconColor = Color3.new(1, 1, 1),
+			WeaponIconTransparency = 0,
+			Flags = false,
+			FlagOptions = { Helmet = false, Kevlar = false, C4 = false, Money = false, Ping = false, Scoped = false, Mod = false },
+			FlagsTransparency = 0,
+			Skeleton = false,
+			SkeletonColor = Color3.new(1, 1, 1),
+			SkeletonTransparency = 0.2,
+			Chams = false,
+			ChamsColor = Color3.fromRGB(235, 5, 90),
+			ChamsTransparency = 0,
+			ChamsMaterial = "Glow",
+		}
+
+		local previewMatMap = {
+			Glow = Enum.Material.Neon,
+			Forcefield = Enum.Material.ForceField,
+			Flat = Enum.Material.SmoothPlastic,
+			Metallic = Enum.Material.Metal,
+		}
+
+		local limbCheckSet = {
+			Head = true, UpperTorso = true, LowerTorso = true, Torso = true,
+			LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
+			RightUpperArm = true, RightLowerArm = true, RightHand = true,
+			LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
+			RightUpperLeg = true, RightLowerLeg = true, RightFoot = true,
+			["Left Arm"] = true, ["Right Arm"] = true, ["Left Leg"] = true, ["Right Leg"] = true,
+		}
+
 		local currentClone = nil
 		local currentTrack = nil
 		local currentAnimObj = nil
+		local chamBackup = nil
+		local chamProxies = {}
 		local focusCenter = Vector3.new(0, 0, 0)
 		local focusDistance = 6
 		local draggingPreview = false
@@ -3006,6 +3251,524 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end
 			end
 			table.clear(localConns)
+		end
+
+		local function clearChamProxies()
+			for _, entry in ipairs(chamProxies) do
+				if entry.Proxy and entry.Proxy.Parent then
+					entry.Proxy:Destroy()
+				end
+			end
+			table.clear(chamProxies)
+		end
+
+		local function resetChamBackup()
+			clearChamProxies()
+			chamBackup = nil
+		end
+
+		local function applyChamsState()
+			if not currentClone then
+				return
+			end
+			if not chamBackup then
+				chamBackup = {
+					Parts = {},
+					Clothing = {},
+					Decals = {},
+					SpecialMeshes = {},
+				}
+				for _, desc in ipairs(currentClone:GetDescendants()) do
+					if desc:IsA("BasePart") then
+						local inAccessory = desc:FindFirstAncestorOfClass("Accessory") ~= nil
+						local lowerN = string.lower(desc.Name)
+						local isHiddenPart = lowerN == "humanoidrootpart" or string.find(lowerN, "hitbox", 1, true) ~= nil
+						chamBackup.Parts[desc] = {
+							Color = desc.Color,
+							Material = desc.Material,
+							Transparency = desc.Transparency,
+							Reflectance = desc.Reflectance,
+							InAccessory = inAccessory,
+							IsHiddenPart = isHiddenPart,
+							IsMeshWithTex = desc:IsA("MeshPart") and desc.TextureID ~= "",
+						}
+					elseif desc:IsA("Shirt") or desc:IsA("Pants") or desc:IsA("ShirtGraphic") or desc:IsA("SurfaceAppearance") then
+						chamBackup.Clothing[desc] = desc.Parent
+					elseif desc:IsA("Decal") or desc:IsA("Texture") then
+						chamBackup.Decals[desc] = desc.Transparency
+					elseif desc:IsA("SpecialMesh") then
+						chamBackup.SpecialMeshes[desc] = desc.TextureId
+					end
+				end
+			end
+
+			clearChamProxies()
+
+			if espState.Chams then
+				local desiredMat = previewMatMap[espState.ChamsMaterial] or Enum.Material.Neon
+				local desiredCol = espState.ChamsColor or Color3.fromRGB(255, 255, 255)
+				local desiredTrans = math.clamp(espState.ChamsTransparency or 0, 0, 1)
+				local desiredRefl = desiredMat == Enum.Material.Metal and 0.65 or 0
+
+				for inst, _ in pairs(chamBackup.Clothing) do
+					if inst then
+						pcall(function()
+							inst.Parent = nil
+						end)
+					end
+				end
+				for dec, _ in pairs(chamBackup.Decals) do
+					if dec and dec.Parent then
+						dec.Transparency = 1
+					end
+				end
+				for sm, _ in pairs(chamBackup.SpecialMeshes) do
+					if sm and sm.Parent then
+						sm.TextureId = ""
+					end
+				end
+
+				for part, orig in pairs(chamBackup.Parts) do
+					if part and part.Parent then
+						if orig.InAccessory or orig.IsHiddenPart or orig.Transparency >= 0.95 then
+							part.Transparency = 1
+						elseif orig.IsMeshWithTex then
+							part.Transparency = 1
+							local proxy = Instance.new("Part")
+							proxy.Name = ""
+							proxy.Anchored = true
+							proxy.CanCollide = false
+							proxy.CastShadow = false
+							proxy.Material = desiredMat
+							proxy.Color = desiredCol
+							proxy.Transparency = desiredTrans
+							proxy.Reflectance = desiredRefl
+							if part.Name == "Head" then
+								proxy.Shape = Enum.PartType.Cylinder
+								local minXZ = math.min(part.Size.X, part.Size.Z)
+								proxy.Size = Vector3.new(part.Size.Y, minXZ, minXZ)
+							else
+								proxy.Shape = Enum.PartType.Block
+								proxy.Size = part.Size
+							end
+							proxy.CFrame = part.Name == "Head" and (part.CFrame * CFrame.Angles(0, 0, math.rad(90))) or part.CFrame
+							proxy.Parent = worldModel
+							table.insert(chamProxies, {
+								Source = part,
+								Proxy = proxy,
+								IsHead = part.Name == "Head",
+							})
+						else
+							part.Material = desiredMat
+							part.Color = desiredCol
+							part.Transparency = desiredTrans
+							part.Reflectance = desiredRefl
+						end
+					end
+				end
+			else
+				for inst, origParent in pairs(chamBackup.Clothing) do
+					if inst and origParent and origParent.Parent then
+						pcall(function()
+							inst.Parent = origParent
+						end)
+					end
+				end
+				for dec, origTrans in pairs(chamBackup.Decals) do
+					if dec and dec.Parent then
+						dec.Transparency = origTrans
+					end
+				end
+				for sm, origTex in pairs(chamBackup.SpecialMeshes) do
+					if sm and sm.Parent then
+						sm.TextureId = origTex
+					end
+				end
+				for part, orig in pairs(chamBackup.Parts) do
+					if part and part.Parent then
+						part.Color = orig.Color
+						part.Material = orig.Material
+						part.Transparency = orig.Transparency
+						part.Reflectance = orig.Reflectance
+					end
+				end
+			end
+		end
+
+		local function hideESPOverlay()
+			for _, ln in ipairs(skelLines) do
+				ln.Visible = false
+			end
+			boxFillFrame.Visible = false
+			for _, e in pairs(boxOutEdges) do e.Visible = false end
+			for _, e in pairs(boxInEdges) do e.Visible = false end
+			for _, e in pairs(boxEdges) do e.Visible = false end
+			healthOutline.Visible = false
+			healthText.Visible = false
+			nameLabel.Visible = false
+			weaponTextLabel.Visible = false
+			weaponIconLabel.Visible = false
+			for _, fl in ipairs(flagLabels) do
+				fl.Visible = false
+			end
+		end
+
+		local function projectWorldPoint(camCF, halfTan, aspect, vpSize, worldPos)
+			local rel = camCF:PointToObjectSpace(worldPos)
+			local depth = -rel.Z
+			if depth <= 0.05 then
+				return nil
+			end
+			local halfH = halfTan * depth
+			local halfW = halfH * aspect
+			local nx = 0.5 + (rel.X / (2 * halfW))
+			local ny = 0.5 - (rel.Y / (2 * halfH))
+			return nx * vpSize.X, ny * vpSize.Y
+		end
+
+		local r15Bones = {
+			{ "Head", "UpperTorso" },
+			{ "UpperTorso", "LowerTorso" },
+			{ "UpperTorso", "LeftUpperArm" },
+			{ "LeftUpperArm", "LeftLowerArm" },
+			{ "LeftLowerArm", "LeftHand" },
+			{ "UpperTorso", "RightUpperArm" },
+			{ "RightUpperArm", "RightLowerArm" },
+			{ "RightLowerArm", "RightHand" },
+			{ "LowerTorso", "LeftUpperLeg" },
+			{ "LeftUpperLeg", "LeftLowerLeg" },
+			{ "LeftLowerLeg", "LeftFoot" },
+			{ "LowerTorso", "RightUpperLeg" },
+			{ "RightUpperLeg", "RightLowerLeg" },
+			{ "RightLowerLeg", "RightFoot" },
+		}
+		local r6Bones = {
+			{ "Head", "Torso" },
+			{ "Torso", "Left Arm" },
+			{ "Torso", "Right Arm" },
+			{ "Torso", "Left Leg" },
+			{ "Torso", "Right Leg" },
+		}
+
+		local function renderESPOverlay()
+			if not currentClone then
+				hideESPOverlay()
+				return
+			end
+			local vpSize = canvas.AbsoluteSize
+			if vpSize.X <= 4 or vpSize.Y <= 4 then
+				hideESPOverlay()
+				return
+			end
+
+			local needBounds = espState.Box or espState.BoxFill or espState.HealthBar or espState.Name or espState.Weapon or espState.Flags
+			local needSkel = espState.Skeleton
+			if not needBounds and not needSkel then
+				hideESPOverlay()
+				return
+			end
+
+			local camCF = camera.CFrame
+			local halfTan = math.tan(math.rad(math.clamp(camera.FieldOfView, 10, 110) * 0.5))
+			local aspect = vpSize.X / math.max(vpSize.Y, 1)
+
+			if needSkel then
+				local pairsList = currentClone:FindFirstChild("UpperTorso") and r15Bones or r6Bones
+				local skCol = espState.SkeletonColor or Color3.new(1, 1, 1)
+				local skTrans = math.clamp(espState.SkeletonTransparency or 0.2, 0, 1)
+				local usedIdx = 0
+				for _, pair in ipairs(pairsList) do
+					local pA = currentClone:FindFirstChild(pair[1])
+					local pB = currentClone:FindFirstChild(pair[2])
+					if pA and pA:IsA("BasePart") and pB and pB:IsA("BasePart") then
+						local x1, y1 = projectWorldPoint(camCF, halfTan, aspect, vpSize, pA.Position)
+						local x2, y2 = projectWorldPoint(camCF, halfTan, aspect, vpSize, pB.Position)
+						if x1 and x2 then
+							usedIdx = usedIdx + 1
+							local seg = skelLines[usedIdx]
+							if seg then
+								local dx = x2 - x1
+								local dy = y2 - y1
+								local dist = math.sqrt(dx * dx + dy * dy)
+								seg.Position = UDim2.fromOffset((x1 + x2) * 0.5, (y1 + y2) * 0.5)
+								seg.Size = UDim2.fromOffset(math.max(dist, 1), 1)
+								seg.Rotation = math.deg(math.atan2(dy, dx))
+								seg.BackgroundColor3 = skCol
+								seg.BackgroundTransparency = skTrans
+								seg.Visible = true
+							end
+						end
+					end
+				end
+				for i = usedIdx + 1, #skelLines do
+					skelLines[i].Visible = false
+				end
+			else
+				for _, ln in ipairs(skelLines) do
+					ln.Visible = false
+				end
+			end
+
+			if not needBounds then
+				boxFillFrame.Visible = false
+				for _, e in pairs(boxOutEdges) do e.Visible = false end
+				for _, e in pairs(boxInEdges) do e.Visible = false end
+				for _, e in pairs(boxEdges) do e.Visible = false end
+				healthOutline.Visible = false
+				healthText.Visible = false
+				nameLabel.Visible = false
+				weaponTextLabel.Visible = false
+				weaponIconLabel.Visible = false
+				for _, fl in ipairs(flagLabels) do fl.Visible = false end
+				return
+			end
+
+			local minX, maxX = math.huge, -math.huge
+			local minY, maxY = math.huge, -math.huge
+			local foundAny = false
+			for _, part in ipairs(currentClone:GetChildren()) do
+				if part:IsA("BasePart") and limbCheckSet[part.Name] then
+					local hx, hy, hz = part.Size.X * 0.5, part.Size.Y * 0.5, part.Size.Z * 0.5
+					local cf = part.CFrame
+					for sx = -1, 1, 2 do
+						for sy = -1, 1, 2 do
+							for sz = -1, 1, 2 do
+								local px, py = projectWorldPoint(camCF, halfTan, aspect, vpSize, cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz * hz)))
+								if px then
+									foundAny = true
+									if px < minX then minX = px end
+									if px > maxX then maxX = px end
+									if py < minY then minY = py end
+									if py > maxY then maxY = py end
+								end
+							end
+						end
+					end
+				end
+			end
+
+			if not foundAny then
+				hideESPOverlay()
+				return
+			end
+
+			local boxX = math.floor(minX)
+			local boxY = math.floor(minY)
+			local boxW = math.max(math.floor(maxX - minX), 16)
+			local boxH = math.max(math.floor(maxY - minY), 32)
+
+			if espState.Box then
+				local topCol = espState.BoxTopColor or Color3.new(1, 1, 1)
+				local botCol = espState.BoxBottomColor or Color3.new(1, 1, 1)
+				local outCol = espState.BoxOutlineColor or Color3.new(0, 0, 0)
+				local topTrans = math.clamp(espState.BoxTopTransparency or 0, 0, 1)
+				local botTrans = math.clamp(espState.BoxBottomTransparency or 0, 0, 1)
+				local outTrans = math.clamp(espState.BoxOutlineTransparency or 0, 0, 1)
+
+				boxOutEdges.Top.Position = UDim2.fromOffset(boxX - 1, boxY - 1)
+				boxOutEdges.Top.Size = UDim2.fromOffset(boxW + 2, 1)
+				boxOutEdges.Bottom.Position = UDim2.fromOffset(boxX - 1, boxY + boxH)
+				boxOutEdges.Bottom.Size = UDim2.fromOffset(boxW + 2, 1)
+				boxOutEdges.Left.Position = UDim2.fromOffset(boxX - 1, boxY)
+				boxOutEdges.Left.Size = UDim2.fromOffset(1, boxH)
+				boxOutEdges.Right.Position = UDim2.fromOffset(boxX + boxW, boxY)
+				boxOutEdges.Right.Size = UDim2.fromOffset(1, boxH)
+				for _, e in pairs(boxOutEdges) do
+					e.BackgroundColor3 = outCol
+					e.BackgroundTransparency = outTrans
+					e.Visible = true
+				end
+
+				boxInEdges.Top.Position = UDim2.fromOffset(boxX + 1, boxY + 1)
+				boxInEdges.Top.Size = UDim2.fromOffset(math.max(boxW - 2, 1), 1)
+				boxInEdges.Bottom.Position = UDim2.fromOffset(boxX + 1, boxY + boxH - 2)
+				boxInEdges.Bottom.Size = UDim2.fromOffset(math.max(boxW - 2, 1), 1)
+				boxInEdges.Left.Position = UDim2.fromOffset(boxX + 1, boxY + 2)
+				boxInEdges.Left.Size = UDim2.fromOffset(1, math.max(boxH - 4, 1))
+				boxInEdges.Right.Position = UDim2.fromOffset(boxX + boxW - 2, boxY + 2)
+				boxInEdges.Right.Size = UDim2.fromOffset(1, math.max(boxH - 4, 1))
+				for _, e in pairs(boxInEdges) do
+					e.BackgroundColor3 = outCol
+					e.BackgroundTransparency = outTrans
+					e.Visible = true
+				end
+
+				boxEdges.Top.Position = UDim2.fromOffset(boxX, boxY)
+				boxEdges.Top.Size = UDim2.fromOffset(boxW, 1)
+				boxEdges.Top.BackgroundColor3 = topCol
+				boxEdges.Top.BackgroundTransparency = topTrans
+				boxEdges.Top.Visible = true
+
+				boxEdges.Bottom.Position = UDim2.fromOffset(boxX, boxY + boxH - 1)
+				boxEdges.Bottom.Size = UDim2.fromOffset(boxW, 1)
+				boxEdges.Bottom.BackgroundColor3 = botCol
+				boxEdges.Bottom.BackgroundTransparency = botTrans
+				boxEdges.Bottom.Visible = true
+
+				boxEdges.Left.Position = UDim2.fromOffset(boxX, boxY)
+				boxEdges.Left.Size = UDim2.fromOffset(1, boxH)
+				boxEdges.Left.BackgroundColor3 = Color3.new(1, 1, 1)
+				boxEdges.Left.BackgroundTransparency = 0
+				boxLeftGrad.Color = ColorSequence.new(topCol, botCol)
+				boxLeftGrad.Transparency = NumberSequence.new(topTrans, botTrans)
+				boxEdges.Left.Visible = true
+
+				boxEdges.Right.Position = UDim2.fromOffset(boxX + boxW - 1, boxY)
+				boxEdges.Right.Size = UDim2.fromOffset(1, boxH)
+				boxEdges.Right.BackgroundColor3 = Color3.new(1, 1, 1)
+				boxEdges.Right.BackgroundTransparency = 0
+				boxRightGrad.Color = ColorSequence.new(topCol, botCol)
+				boxRightGrad.Transparency = NumberSequence.new(topTrans, botTrans)
+				boxEdges.Right.Visible = true
+
+				if espState.BoxFill then
+					boxFillFrame.Position = UDim2.fromOffset(boxX + 1, boxY + 1)
+					boxFillFrame.Size = UDim2.fromOffset(math.max(boxW - 2, 1), math.max(boxH - 2, 1))
+					boxFillGrad.Color = ColorSequence.new(espState.BoxFillTopColor or Color3.new(1, 1, 1), espState.BoxFillBottomColor or Color3.new(1, 1, 1))
+					boxFillGrad.Transparency = NumberSequence.new(math.clamp(espState.BoxFillTopTransparency or 0.75, 0, 1), math.clamp(espState.BoxFillBottomTransparency or 0.75, 0, 1))
+					boxFillFrame.Visible = true
+				else
+					boxFillFrame.Visible = false
+				end
+			else
+				boxFillFrame.Visible = false
+				for _, e in pairs(boxOutEdges) do e.Visible = false end
+				for _, e in pairs(boxInEdges) do e.Visible = false end
+				for _, e in pairs(boxEdges) do e.Visible = false end
+			end
+
+			if espState.HealthBar then
+				local hp = math.clamp(tonumber(espState.Health) or 85, 0, 100)
+				local frac = hp / 100
+				local hTopTrans = math.clamp(espState.HealthTopTransparency or 0, 0, 1)
+				local hBotTrans = math.clamp(espState.HealthBottomTransparency or 0, 0, 1)
+				healthOutline.Position = UDim2.fromOffset(boxX - 7, boxY - 1)
+				healthOutline.Size = UDim2.fromOffset(4, boxH + 2)
+				healthOutline.BackgroundTransparency = hTopTrans
+				healthOutline.Visible = true
+
+				local fillH = math.max(math.floor(boxH * frac), 1)
+				healthFill.Size = UDim2.fromOffset(2, fillH)
+				healthGrad.Color = ColorSequence.new(espState.HealthTopColor or Color3.fromRGB(0, 255, 0), espState.HealthBottomColor or Color3.fromRGB(255, 0, 0))
+				healthGrad.Transparency = NumberSequence.new(hTopTrans, hBotTrans)
+
+				local hpTopY = math.clamp(boxY + (boxH - fillH) - 4, boxY - 2, boxY + boxH - 10)
+				healthText.Text = tostring(math.floor(hp))
+				healthText.TextTransparency = hTopTrans
+				healthText.TextStrokeTransparency = hTopTrans
+				healthText.Position = UDim2.fromOffset(boxX - 36, hpTopY)
+				healthText.Visible = hp < 100
+			else
+				healthOutline.Visible = false
+				healthText.Visible = false
+			end
+
+			if espState.Name then
+				local lp = Services.Players.LocalPlayer
+				local defName = lp and ((lp.DisplayName and #lp.DisplayName > 0) and lp.DisplayName or lp.Name) or "Player"
+				local nTrans = math.clamp(espState.NameTransparency or 0, 0, 1)
+				nameLabel.Text = espState.NameText or defName
+				nameLabel.TextColor3 = espState.NameColor or Color3.new(1, 1, 1)
+				nameLabel.TextTransparency = nTrans
+				nameLabel.TextStrokeTransparency = nTrans
+				nameLabel.Position = UDim2.fromOffset(boxX + math.floor(boxW * 0.5), boxY - 2)
+				nameLabel.Visible = true
+			else
+				nameLabel.Visible = false
+			end
+
+			if espState.Weapon then
+				local wModes = espState.WeaponModes
+				local showText = (wModes == nil) or (wModes.Text == true)
+				local showIcon = (wModes ~= nil) and (wModes.Icons == true)
+				if (not showText) and (not showIcon) then
+					showText = true
+				end
+				local curY = boxY + boxH + 3
+				local centerX = boxX + math.floor(boxW * 0.5)
+				if showText then
+					local wTrans = math.clamp(espState.WeaponTransparency or 0, 0, 1)
+					weaponTextLabel.Text = tostring(espState.WeaponText or "AK-47")
+					weaponTextLabel.TextColor3 = espState.WeaponColor or Color3.new(1, 1, 1)
+					weaponTextLabel.TextTransparency = wTrans
+					weaponTextLabel.TextStrokeTransparency = wTrans
+					weaponTextLabel.Position = UDim2.fromOffset(centerX, curY)
+					weaponTextLabel.Visible = true
+					curY = curY + 12
+				else
+					weaponTextLabel.Visible = false
+				end
+				if showIcon then
+					local wFont = Utilities.LoadWeaponFont()
+					if wFont then
+						weaponIconLabel.FontFace = wFont
+						weaponIconLabel.Text = tostring(espState.WeaponIcon or "W")
+					else
+						weaponIconLabel.Font = Theme.FontSemibold
+						weaponIconLabel.Text = "[" .. tostring(espState.WeaponText or "AK-47") .. "]"
+					end
+					local iTrans = math.clamp(espState.WeaponIconTransparency or 0, 0, 1)
+					weaponIconLabel.TextColor3 = espState.WeaponIconColor or espState.WeaponColor or Color3.new(1, 1, 1)
+					weaponIconLabel.TextTransparency = iTrans
+					weaponIconLabel.TextStrokeTransparency = iTrans
+					weaponIconLabel.Position = UDim2.fromOffset(centerX, curY)
+					weaponIconLabel.Visible = true
+				else
+					weaponIconLabel.Visible = false
+				end
+			else
+				weaponTextLabel.Visible = false
+				weaponIconLabel.Visible = false
+			end
+
+			if espState.Flags then
+				local fOpt = espState.FlagOptions or {}
+				local fTrans = math.clamp(espState.FlagsTransparency or 0, 0, 1)
+				local activeFlags = {}
+				if fOpt.Helmet and fOpt.Kevlar then
+					table.insert(activeFlags, { Text = "HK", Color = Color3.fromRGB(255, 230, 70) })
+				elseif fOpt.Helmet then
+					table.insert(activeFlags, { Text = "H", Color = Color3.fromRGB(255, 230, 70) })
+				elseif fOpt.Kevlar then
+					table.insert(activeFlags, { Text = "K", Color = Color3.fromRGB(255, 230, 70) })
+				end
+				if fOpt.C4 then
+					table.insert(activeFlags, { Text = "C4", Color = Color3.fromRGB(255, 50, 50) })
+				end
+				if fOpt.Money then
+					table.insert(activeFlags, { Text = "$16000", Color = Color3.fromRGB(0, 255, 120) })
+				end
+				if fOpt.Ping then
+					table.insert(activeFlags, { Text = "24ms", Color = Color3.fromRGB(80, 220, 255) })
+				end
+				if fOpt.Scoped then
+					table.insert(activeFlags, { Text = "SCOPED", Color = Color3.fromRGB(70, 190, 255) })
+				end
+				if fOpt.Mod then
+					table.insert(activeFlags, { Text = "Mod", Color = Color3.fromRGB(255, 50, 50) })
+				end
+				local fX = boxX + boxW + 4
+				local fY = boxY
+				for i = 1, #flagLabels do
+					local entry = activeFlags[i]
+					local fl = flagLabels[i]
+					if entry then
+						fl.Text = entry.Text
+						fl.TextColor3 = entry.Color
+						fl.TextTransparency = fTrans
+						fl.TextStrokeTransparency = fTrans
+						fl.Position = UDim2.fromOffset(fX, fY)
+						fl.Visible = true
+						fY = fY + 10
+					else
+						fl.Visible = false
+					end
+				end
+			else
+				for _, fl in ipairs(flagLabels) do
+					fl.Visible = false
+				end
+			end
 		end
 
 		local function updateCamera()
@@ -3031,6 +3794,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local function clearCurrentModel()
 			stopAnimation()
+			resetChamBackup()
 			if currentClone then
 				currentClone:Destroy()
 				currentClone = nil
@@ -3100,6 +3864,22 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		preview.Viewport = viewport
 		preview.WorldModel = worldModel
 		preview.Camera = camera
+
+		preview.ESPState = espState
+
+		function preview:UpdateESP(newState)
+			if type(newState) == "table" then
+				for k, v in pairs(newState) do
+					espState[k] = v
+				end
+			end
+			applyChamsState()
+			renderESPOverlay()
+		end
+
+		function preview:GetESP()
+			return espState
+		end
 
 		function preview:SetAnimation(animationId)
 			stopAnimation()
@@ -3243,6 +4023,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			cloned:PivotTo(CFrame.new(0, 0, 0))
 			cloned.Parent = worldModel
 			currentClone = cloned
+			resetChamBackup()
 
 			if modelOpts.CameraSettings then
 				preview:SetCameraSettings(modelOpts.CameraSettings)
@@ -3254,6 +4035,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if animId then
 				preview:SetAnimation(animId)
 			end
+
+			applyChamsState()
+			renderESPOverlay()
 
 			return cloned
 		end
@@ -3348,6 +4132,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				camSettings.Yaw = (camSettings.Yaw + dt * camSettings.AutoRotateSpeed) % 360
 				updateCamera()
 			end
+			for _, entry in ipairs(chamProxies) do
+				if entry.Source and entry.Source.Parent and entry.Proxy and entry.Proxy.Parent then
+					entry.Proxy.CFrame = entry.IsHead and (entry.Source.CFrame * CFrame.Angles(0, 0, math.rad(90))) or entry.Source.CFrame
+				end
+			end
+			renderESPOverlay()
 		end))
 
 		Utilities.Track(canvas.Destroying:Connect(function()
@@ -3379,11 +4169,11 @@ function WindowModule.Create(opts)
 	local titleText = opts.Title or "FATALITY"
 	local width = opts.Width or Theme.WindowWidth
 	local height = opts.Height or Theme.WindowHeight
-	State.ToggleKey = opts.ToggleKey or Enum.KeyCode.Insert
+	State.ToggleKey = opts.ToggleKey ~= nil and opts.ToggleKey or Enum.KeyCode.Insert
+	local onVisibleChanged = opts.OnVisibleChanged
 
 	local screenGui = Utilities.Create("ScreenGui", {
 		Parent = Utilities.GetGuiParent(),
-		Name = "FatalityUI",
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		IgnoreGuiInset = true,
@@ -3392,7 +4182,6 @@ function WindowModule.Create(opts)
 
 	local overlayLayer = Utilities.Create("Frame", {
 		Parent = screenGui,
-		Name = "OverlayLayer",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		ZIndex = 100,
@@ -3540,7 +4329,6 @@ function WindowModule.Create(opts)
 
 	local contentArea = Utilities.Create("Frame", {
 		Parent = mainWindow,
-		Name = "ContentArea",
 		Size = UDim2.new(1, 0, 1, -Theme.HeaderHeight),
 		Position = UDim2.fromOffset(0, Theme.HeaderHeight),
 		BackgroundTransparency = 1,
@@ -3549,7 +4337,6 @@ function WindowModule.Create(opts)
 
 	local configHolder = Utilities.Create("Frame", {
 		Parent = contentArea,
-		Name = "PersistentConfigHolder",
 		AnchorPoint = Vector2.new(0, 1),
 		Position = UDim2.new(0, Theme.OuterPadding + Theme.Col1Width + Theme.ColumnGap + Theme.Col2Width + Theme.ColumnGap, 1, -Theme.OuterPadding),
 		Size = UDim2.fromOffset(Theme.Col3Width, Theme.ConfigHeight),
@@ -3644,6 +4431,12 @@ function WindowModule.Create(opts)
 		Height = 20,
 		Callback = function()
 			local slot = configSlot:Get()
+			if opts.CustomConfigIO then
+				if windowObj.OnConfigLoad then
+					windowObj.OnConfigLoad(slot)
+				end
+				return
+			end
 			if windowObj.OnConfigLoad then
 				windowObj.OnConfigLoad(slot)
 			end
@@ -3755,6 +4548,13 @@ function WindowModule.Create(opts)
 
 	buildSplitAction(1, 55, "Confirm", function()
 		local slot = configSlot:Get()
+		if opts.CustomConfigIO then
+			if windowObj.OnConfigSave then
+				windowObj.OnConfigSave(slot)
+			end
+			setConfirmState(false)
+			return
+		end
 		State.Configs[slot] = windowObj:ExportSerializedConfig()
 		pcall(function()
 			if writefile then
@@ -4348,8 +5148,12 @@ function WindowModule.Create(opts)
 	function windowObj:SetVisible(state)
 		State.Visible = state == true
 		borderFrame.Visible = State.Visible
+		screenGui.Enabled = State.Visible
 		if not State.Visible then
 			Widgets.ClosePopups()
+		end
+		if onVisibleChanged then
+			onVisibleChanged(State.Visible)
 		end
 	end
 
@@ -4427,7 +5231,7 @@ function WindowModule.Create(opts)
 			end
 		end
 
-		if not gameProcessed and input.KeyCode == State.ToggleKey then
+		if not gameProcessed and typeof(State.ToggleKey) == "EnumItem" and input.KeyCode == State.ToggleKey then
 			windowObj:SetVisible(not State.Visible)
 			return
 		end
@@ -4489,6 +5293,14 @@ end
 local API = {
 	Theme = Theme,
 	Flags = State.Flags,
+	Utilities = {
+		Create = Utilities.Create,
+		Tween = Utilities.Tween,
+		LoadWeaponFont = Utilities.LoadWeaponFont,
+		GetGuiParent = Utilities.GetGuiParent,
+		ApplyBorder = Utilities.ApplyBorder,
+		ApplyPinkGradient = Utilities.ApplyPinkGradient,
+	},
 }
 
 function API.CreateWindow(opts)
