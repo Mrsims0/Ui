@@ -371,7 +371,6 @@ function Widgets.CreateKeybindMenuPopup()
 	})
 
 	local currentOwner = nil
-	local animToken = 0
 	local modeButtons = {}
 
 	local function refreshModes(activeMode)
@@ -391,18 +390,8 @@ function Widgets.CreateKeybindMenuPopup()
 	end
 
 	function controller.Close()
-		if not popup.Visible then
-			return
-		end
-		animToken = animToken + 1
-		local closeToken = animToken
+		popup.Visible = false
 		currentOwner = nil
-		local tw = Utilities.Tween(popup, 0.09, { Size = UDim2.fromOffset(92, 0) })
-		tw.Completed:Connect(function()
-			if animToken == closeToken then
-				popup.Visible = false
-			end
-		end)
 	end
 
 	for idx, modeName in ipairs(modes) do
@@ -464,12 +453,10 @@ function Widgets.CreateKeybindMenuPopup()
 		local popY = (aPos.Y - overlayPos.Y) + aSize.Y + 2
 		local targetH = #modes * 20
 
-		animToken = animToken + 1
 		popup.Position = UDim2.fromOffset(popX, popY)
-		popup.Size = UDim2.fromOffset(92, 0)
+		popup.Size = UDim2.fromOffset(92, targetH)
 		popup.Visible = true
 		State.ActiveKeybindMenu = controller
-		Utilities.Tween(popup, 0.12, { Size = UDim2.fromOffset(92, targetH) })
 	end
 
 	return controller
@@ -1682,21 +1669,10 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		dropdown.Frame = holder
 		dropdown.Trigger = boxRow
 		dropdown.Popup = popup
-		local animToken = 0
 
 		function dropdown.Close()
-			if not isOpen and not popup.Visible then
-				return
-			end
 			isOpen = false
-			animToken = animToken + 1
-			local closeToken = animToken
-			local tw = Utilities.Tween(popup, 0.1, { Size = UDim2.fromOffset(popup.Size.X.Offset, 0) })
-			tw.Completed:Connect(function()
-				if animToken == closeToken and not isOpen then
-					popup.Visible = false
-				end
-			end)
+			popup.Visible = false
 		end
 
 		local function rebuildOptions()
@@ -1805,6 +1781,10 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				State.ActiveColorPicker.Close()
 				State.ActiveColorPicker = nil
 			end
+			if State.ActiveKeybindMenu then
+				State.ActiveKeybindMenu.Close()
+				State.ActiveKeybindMenu = nil
+			end
 			if isOpen then
 				dropdown.Close()
 				State.ActiveDropdown = nil
@@ -1820,13 +1800,11 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			local popH = math.min(#items * 20, 140)
 			local popX = bPos.X - overlayPos.X
 			local popY = (bPos.Y - overlayPos.Y) + bSize.Y + 2
-			animToken = animToken + 1
 			popup.Position = UDim2.fromOffset(popX, popY)
-			popup.Size = UDim2.fromOffset(bSize.X, 0)
+			popup.Size = UDim2.fromOffset(bSize.X, popH)
 			popup.Visible = true
 			isOpen = true
 			State.ActiveDropdown = dropdown
-			Utilities.Tween(popup, 0.14, { Size = UDim2.fromOffset(bSize.X, popH) })
 		end))
 
 		rebuildOptions()
