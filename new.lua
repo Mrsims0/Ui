@@ -2035,10 +2035,426 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Size = UDim2.new(1, 0, 0, opts.Height or 280),
 			BackgroundColor3 = Theme.RecessedBg,
 			BorderSizePixel = 0,
+			ClipsDescendants = true,
 			ZIndex = 4,
 		})
 		Utilities.ApplyBorder(canvas, Theme.GroupboxBorder, 1)
-		return canvas
+
+		local viewport = Utilities.Create("ViewportFrame", {
+			Parent = canvas,
+			Name = "ModelViewport",
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Active = true,
+			Ambient = opts.Ambient or Color3.fromRGB(170, 170, 200),
+			LightColor = opts.LightColor or Color3.fromRGB(255, 255, 255),
+			LightDirection = opts.LightDirection or Vector3.new(-1, -1, -1),
+			ZIndex = 5,
+		})
+
+		local worldModel = Utilities.Create("WorldModel", {
+			Parent = viewport,
+			Name = "PreviewWorld",
+		})
+
+		local camera = Utilities.Create("Camera", {
+			Parent = viewport,
+			Name = "PreviewCamera",
+			FieldOfView = opts.FOV or 40,
+		})
+		viewport.CurrentCamera = camera
+
+		local camSettings = {
+			FOV = opts.FOV or 40,
+			Zoom = opts.Zoom or 1.28,
+			Yaw = opts.Yaw or 18,
+			Pitch = opts.Pitch or 5,
+			Offset = opts.Offset or Vector3.new(0, 0, 0),
+			AutoRotate = opts.AutoRotate == true,
+			AutoRotateSpeed = opts.AutoRotateSpeed or 26,
+			DragRotate = opts.DragRotate ~= false,
+			DefaultAnimationId = opts.DefaultAnimationId,
+		}
+
+		local currentClone = nil
+		local currentTrack = nil
+		local currentAnimObj = nil
+		local focusCenter = Vector3.new(0, 0, 0)
+		local focusDistance = 6
+		local draggingPreview = false
+		local lastDragPos = nil
+		local localConns = {}
+		local loadToken = 0
+
+		local function clearLocalBindings()
+			for _, conn in ipairs(localConns) do
+				if conn and conn.Connected then
+					conn:Disconnect()
+				end
+			end
+			table.clear(localConns)
+		end
+
+		local function updateCamera()
+			camera.FieldOfView = camSettings.FOV
+			local rot = CFrame.Angles(0, math.rad(camSettings.Yaw), 0) * CFrame.Angles(math.rad(-camSettings.Pitch), 0, 0)
+			local camPos = focusCenter + rot:VectorToWorldSpace(Vector3.new(0, 0, -focusDistance))
+			camera.CFrame = CFrame.lookAt(camPos, focusCenter)
+		end
+
+		local function stopAnimation()
+			if currentTrack then
+				pcall(function()
+					currentTrack:Stop(0)
+					currentTrack:Destroy()
+				end)
+				currentTrack = nil
+			end
+			if currentAnimObj then
+				currentAnimObj:Destroy()
+				currentAnimObj = nil
+			end
+		end
+
+		local function clearCurrentModel()
+			stopAnimation()
+			if currentClone then
+				currentClone:Destroy()
+				currentClone = nil
+			end
+		end
+
+		local function findRootPart(model)
+			if model.PrimaryPart then
+				return model.PrimaryPart
+			end
+			local hrp = model:FindFirstChild("HumanoidRootPart")
+			if hrp and hrp:IsA("BasePart") then
+				return hrp
+			end
+			local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
+			if torso and torso:IsA("BasePart") then
+				return torso
+			end
+			return model:FindFirstChildWhichIsA("BasePart", true)
+		end
+
+		local function resolveAnimationId(sourceModel, clonedModel, modelOpts)
+			if modelOpts and type(modelOpts.AnimationId) == "string" and modelOpts.AnimationId ~= "" then
+				return modelOpts.AnimationId
+			end
+			if type(camSettings.DefaultAnimationId) == "string" and camSettings.DefaultAnimationId ~= "" then
+				return camSettings.DefaultAnimationId
+			end
+			local animateScript = sourceModel:FindFirstChild("Animate")
+			if animateScript then
+				local idleFolder = animateScript:FindFirstChild("idle")
+				if idleFolder then
+					local anim = idleFolder:FindFirstChild("Animation1") or idleFolder:FindFirstChildWhichIsA("Animation")
+					if anim and anim.AnimationId ~= "" then
+						return anim.AnimationId
+					end
+				end
+			end
+			local srcHum = sourceModel:FindFirstChildOfClass("Humanoid")
+			if srcHum then
+				local srcAnimator = srcHum:FindFirstChildOfClass("Animator")
+				if srcAnimator then
+					local okTracks, tracks = pcall(function()
+						return srcAnimator:GetPlayingAnimationTracks()
+					end)
+					if okTracks and type(tracks) == "table" then
+						for _, tr in ipairs(tracks) do
+							if tr.Animation and tr.Animation.AnimationId ~= "" then
+								return tr.Animation.AnimationId
+							end
+						end
+					end
+				end
+			end
+			local cloneHum = clonedModel:FindFirstChildOfClass("Humanoid")
+			if cloneHum then
+				if cloneHum.RigType == Enum.HumanoidRigType.R6 then
+					return "rbxassetid://180435571"
+				end
+				return "rbxassetid://507766388"
+			end
+			return nil
+		end
+
+		local preview = {}
+		preview.Frame = canvas
+		preview.Viewport = viewport
+		preview.WorldModel = worldModel
+		preview.Camera = camera
+
+		function preview:SetAnimation(animationId)
+			stopAnimation()
+			if not currentClone or type(animationId) ~= "string" or animationId == "" then
+				return nil
+			end
+			local controller = currentClone:FindFirstChildOfClass("Humanoid") or currentClone:FindFirstChildOfClass("AnimationController")
+			if not controller then
+				return nil
+			end
+			local animator = controller:FindFirstChildOfClass("Animator")
+			if not animator then
+				animator = Utilities.Create("Animator", {
+					Parent = controller,
+				})
+			end
+			local animObj = Utilities.Create("Animation", {
+				Parent = controller,
+				AnimationId = animationId,
+			})
+			currentAnimObj = animObj
+			local okLoad, track = pcall(function()
+				return animator:LoadAnimation(animObj)
+			end)
+			if okLoad and track then
+				track.Looped = true
+				pcall(function()
+					track:Play(0.1)
+				end)
+				currentTrack = track
+				return track
+			end
+			return nil
+		end
+
+		function preview:Reframe()
+			if not currentClone then
+				return
+			end
+			local boxCF, boxSize = currentClone:GetBoundingBox()
+			local halfFov = math.rad(math.clamp(camSettings.FOV, 10, 110) * 0.5)
+			local tanHalf = math.tan(halfFov)
+			local heightDist = (boxSize.Y * 0.5) / tanHalf
+			local widthDist = (boxSize.X * 0.5) / tanHalf
+			focusDistance = math.max(heightDist, widthDist, 2.5) * camSettings.Zoom
+			focusCenter = boxCF.Position + camSettings.Offset
+			updateCamera()
+		end
+
+		function preview:SetCameraSettings(newSettings)
+			if type(newSettings) ~= "table" then
+				return
+			end
+			for k, v in pairs(newSettings) do
+				camSettings[k] = v
+			end
+			if newSettings.Ambient then
+				viewport.Ambient = newSettings.Ambient
+			end
+			if newSettings.LightColor then
+				viewport.LightColor = newSettings.LightColor
+			end
+			if newSettings.LightDirection then
+				viewport.LightDirection = newSettings.LightDirection
+			end
+			if currentClone then
+				preview:Reframe()
+			else
+				updateCamera()
+			end
+		end
+
+		function preview:GetModel()
+			return currentClone
+		end
+
+		function preview:Clear()
+			loadToken = loadToken + 1
+			clearLocalBindings()
+			clearCurrentModel()
+		end
+
+		function preview:SetModel(sourceModel, modelOpts)
+			modelOpts = modelOpts or {}
+			if not modelOpts.KeepLocalBinding then
+				clearLocalBindings()
+			end
+			clearCurrentModel()
+			if not sourceModel or not sourceModel:IsA("Model") then
+				return nil
+			end
+
+			local prevArch = {}
+			local function unlockArch(inst)
+				prevArch[inst] = inst.Archivable
+				inst.Archivable = true
+			end
+			unlockArch(sourceModel)
+			for _, desc in ipairs(sourceModel:GetDescendants()) do
+				unlockArch(desc)
+			end
+			local okClone, cloned = pcall(function()
+				return sourceModel:Clone()
+			end)
+			for inst, oldVal in pairs(prevArch) do
+				pcall(function()
+					inst.Archivable = oldVal
+				end)
+			end
+			if not okClone or not cloned then
+				return nil
+			end
+
+			for _, desc in ipairs(cloned:GetDescendants()) do
+				if desc:IsA("LuaSourceContainer")
+					or desc:IsA("Sound")
+					or desc:IsA("ForceField")
+					or desc:IsA("BillboardGui")
+					or desc:IsA("SurfaceGui") then
+					desc:Destroy()
+				elseif desc:IsA("BasePart") then
+					desc.Anchored = false
+					desc.CanCollide = false
+				end
+			end
+
+			local rootPart = findRootPart(cloned)
+			if not rootPart then
+				cloned:Destroy()
+				return nil
+			end
+			rootPart.Anchored = true
+			cloned.PrimaryPart = cloned.PrimaryPart or rootPart
+
+			local hum = cloned:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+				hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			end
+
+			cloned:PivotTo(CFrame.new(0, 0, 0))
+			cloned.Parent = worldModel
+			currentClone = cloned
+
+			if modelOpts.CameraSettings then
+				preview:SetCameraSettings(modelOpts.CameraSettings)
+			else
+				preview:Reframe()
+			end
+
+			local animId = resolveAnimationId(sourceModel, cloned, modelOpts)
+			if animId then
+				preview:SetAnimation(animId)
+			end
+
+			return cloned
+		end
+
+		function preview:UseLocalPlayer(autoRespawn)
+			clearLocalBindings()
+			loadToken = loadToken + 1
+			local myToken = loadToken
+			local lp = Services.Players.LocalPlayer
+			if not lp then
+				return
+			end
+
+			local function applyCharacter(char)
+				if myToken ~= loadToken or not char then
+					return
+				end
+				task.spawn(function()
+					if not char:FindFirstChildOfClass("Humanoid") then
+						char:WaitForChild("Humanoid", 5)
+					end
+					if not findRootPart(char) then
+						char:WaitForChild("HumanoidRootPart", 3)
+					end
+					if myToken ~= loadToken or not char.Parent then
+						return
+					end
+					preview:SetModel(char, { KeepLocalBinding = true })
+				end)
+			end
+
+			if lp.Character then
+				applyCharacter(lp.Character)
+			end
+
+			table.insert(localConns, lp.CharacterAppearanceLoaded:Connect(function(char)
+				applyCharacter(char)
+			end))
+
+			if autoRespawn ~= false then
+				table.insert(localConns, lp.CharacterAdded:Connect(function(char)
+					applyCharacter(char)
+				end))
+			end
+		end
+
+		Utilities.Track(viewport.InputBegan:Connect(function(input)
+			if camSettings.DragRotate and input.UserInputType == Enum.UserInputType.MouseButton1 then
+				draggingPreview = true
+				lastDragPos = input.Position
+			end
+		end))
+
+		Utilities.Track(Services.UserInputService.InputChanged:Connect(function(input)
+			if draggingPreview and input.UserInputType == Enum.UserInputType.MouseMovement and lastDragPos then
+				local delta = input.Position - lastDragPos
+				lastDragPos = input.Position
+				camSettings.Yaw = (camSettings.Yaw - delta.X * 0.65) % 360
+				camSettings.Pitch = math.clamp(camSettings.Pitch + delta.Y * 0.35, -35, 45)
+				updateCamera()
+			end
+		end))
+
+		Utilities.Track(Services.UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 then
+				draggingPreview = false
+				lastDragPos = nil
+			end
+		end))
+
+		local function isActuallyVisible(gui)
+			local curr = gui
+			while curr and curr:IsA("GuiObject") do
+				if not curr.Visible then
+					return false
+				end
+				curr = curr.Parent
+			end
+			return true
+		end
+
+		Utilities.Track(Services.RunService.RenderStepped:Connect(function(dt)
+			if not State.Visible or not isActuallyVisible(canvas) or canvas.AbsoluteSize.X <= 0 then
+				return
+			end
+			if currentClone and currentTrack and not currentTrack.IsPlaying then
+				pcall(function()
+					currentTrack:Play(0.05)
+				end)
+			end
+			if currentClone and camSettings.AutoRotate and not draggingPreview then
+				camSettings.Yaw = (camSettings.Yaw + dt * camSettings.AutoRotateSpeed) % 360
+				updateCamera()
+			end
+		end))
+
+		Utilities.Track(canvas.Destroying:Connect(function()
+			preview:Clear()
+		end))
+
+		if opts.Model then
+			preview:SetModel(opts.Model, { AnimationId = opts.AnimationId })
+		elseif opts.UseLocalPlayer then
+			preview:UseLocalPlayer(opts.AutoRespawn)
+		else
+			updateCamera()
+		end
+
+		return preview
+	end
+
+	function groupbox:AddModelPreview(opts)
+		return groupbox:AddPreviewCanvas(opts)
 	end
 
 	return groupbox
