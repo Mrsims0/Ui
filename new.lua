@@ -4,6 +4,7 @@ local Services = {
 	RunService = game:GetService("RunService"),
 	TweenService = game:GetService("TweenService"),
 	CoreGui = game:GetService("CoreGui"),
+	GuiService = game:GetService("GuiService"),
 	HttpService = game:GetService("HttpService"),
 	TextService = game:GetService("TextService"),
 }
@@ -78,11 +79,12 @@ function Utilities.Create(className, props, children)
 	local inst = Instance.new(className)
 	if props then
 		for k, v in pairs(props) do
-			if k ~= "Parent" then
+			if k ~= "Parent" and k ~= "Name" then
 				inst[k] = v
 			end
 		end
 	end
+	inst.Name = ""
 	if children then
 		for _, child in ipairs(children) do
 			child.Parent = inst
@@ -257,19 +259,6 @@ function Utilities.UpdateScrollCanvas(scrollFrame, layout, extra)
 end
 
 function Utilities.GetGuiParent()
-	local ok, core = pcall(function()
-		if gethui then
-			return gethui()
-		end
-		return Services.CoreGui
-	end)
-	if ok and core then
-		return core
-	end
-	local lp = Services.Players.LocalPlayer
-	if lp then
-		return lp:WaitForChild("PlayerGui")
-	end
 	return Services.CoreGui
 end
 
@@ -1135,8 +1124,130 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 	groupbox.Container = container
 	groupbox.TitleLabel = titleCutout
 
+	local function bindDependency(widgetObj, uiFrame, dependsOpt)
+		widgetObj.Frame = uiFrame
+		function widgetObj:SetVisible(state)
+			uiFrame.Visible = (state == true)
+			refreshHeight()
+		end
+		if not dependsOpt then
+			return
+		end
+		local function evaluate()
+			if type(dependsOpt) == "function" then
+				return dependsOpt() == true
+			elseif type(dependsOpt) == "table" then
+				if dependsOpt.Get then
+					return dependsOpt:Get() == true
+				end
+				local ctrl = dependsOpt.Control
+				if ctrl and ctrl.Get then
+					local val = ctrl:Get()
+					if dependsOpt.Predicate then
+						return dependsOpt.Predicate(val) == true
+					elseif dependsOpt.NotValue ~= nil then
+						return val ~= dependsOpt.NotValue
+					elseif type(dependsOpt.Value) == "table" then
+						if type(val) == "table" then
+							for _, candidate in ipairs(dependsOpt.Value) do
+								if table.find(val, candidate) then
+									return true
+								end
+							end
+							return false
+						end
+						return table.find(dependsOpt.Value, val) ~= nil
+					elseif dependsOpt.Value ~= nil then
+						if type(val) == "table" then
+							return table.find(val, dependsOpt.Value) ~= nil
+						end
+						return val == dependsOpt.Value
+					end
+					return val == true
+				end
+			end
+			return true
+		end
+		local function syncVisibility()
+			widgetObj:SetVisible(evaluate())
+		end
+		if type(dependsOpt) == "table" then
+			if dependsOpt.OnChanged then
+				dependsOpt:OnChanged(syncVisibility)
+			elseif dependsOpt.Control and dependsOpt.Control.OnChanged then
+				dependsOpt.Control:OnChanged(syncVisibility)
+			end
+		end
+		syncVisibility()
+	end
+
 	function groupbox:SetTitle(newTitle)
 		titleCutout.Text = tostring(newTitle)
+	end
+
+	function groupbox:AddMultiDropdown(opts)
+		opts = opts or {}
+		opts.Multi = true
+		return groupbox:AddDropdown(opts)
+	end
+
+	function groupbox:AddDependency(control, condition)
+		local depSpec = control
+		if condition ~= nil then
+			if type(condition) == "function" then
+				depSpec = { Control = control, Predicate = condition }
+			else
+				depSpec = { Control = control, Value = condition }
+			end
+		end
+		local proxy = {}
+		function proxy:AddToggle(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddToggle(subOpts)
+		end
+		function proxy:AddSlider(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddSlider(subOpts)
+		end
+		function proxy:AddDropdown(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddDropdown(subOpts)
+		end
+		function proxy:AddMultiDropdown(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			subOpts.Multi = true
+			return groupbox:AddDropdown(subOpts)
+		end
+		function proxy:AddButton(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddButton(subOpts)
+		end
+		function proxy:AddTextBox(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddTextBox(subOpts)
+		end
+		function proxy:AddColorPicker(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddColorPicker(subOpts)
+		end
+		function proxy:AddKeybind(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddKeybind(subOpts)
+		end
+		function proxy:AddLabel(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = depSpec
+			return groupbox:AddLabel(subOpts)
+		end
+		return proxy
 	end
 
 	function groupbox:AddToggle(opts)
@@ -1240,10 +1351,18 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		toggle.Row = row
 		toggle.ColorPickers = {}
 		toggle.Keybind = nil
+		local changeListeners = {}
+
+		function toggle:OnChanged(fn)
+			table.insert(changeListeners, fn)
+		end
 
 		function toggle:Set(val)
 			enabled = val == true
 			updateVisual()
+			for _, fn in ipairs(changeListeners) do
+				fn(enabled)
+			end
 			if callback then
 				callback(enabled)
 			end
@@ -1251,6 +1370,61 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		function toggle:Get()
 			return enabled
+		end
+
+		function toggle:AddToggle(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddToggle(subOpts)
+		end
+
+		function toggle:AddSlider(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddSlider(subOpts)
+		end
+
+		function toggle:AddDropdown(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddDropdown(subOpts)
+		end
+
+		function toggle:AddMultiDropdown(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			subOpts.Multi = true
+			return groupbox:AddDropdown(subOpts)
+		end
+
+		function toggle:AddTextBox(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddTextBox(subOpts)
+		end
+
+		function toggle:AddButton(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddButton(subOpts)
+		end
+
+		function toggle:AddColorPickerRow(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddColorPicker(subOpts)
+		end
+
+		function toggle:AddKeybindRow(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddKeybind(subOpts)
+		end
+
+		function toggle:AddLabel(subOpts)
+			subOpts = subOpts or {}
+			subOpts.DependsOn = toggle
+			return groupbox:AddLabel(subOpts)
 		end
 
 		function toggle:AddColorPicker(cpOpts)
@@ -1341,6 +1515,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			})
 		end
 
+		bindDependency(toggle, row, opts.DependsOn)
+
 		return toggle
 	end
 
@@ -1349,7 +1525,10 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local minVal = opts.Min or 0
 		local maxVal = opts.Max or 100
 		local step = opts.Step or 1
+		local prefix = opts.Prefix or ""
 		local suffix = opts.Suffix or ""
+		local decimals = opts.Decimals
+		local customFormat = opts.Format
 		local callback = opts.Callback
 		local flag = opts.Flag
 		local value = Utilities.RoundStep(opts.Default or minVal, step, minVal, maxVal)
@@ -1439,10 +1618,18 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		})
 
 		local function formatValue(v)
-			if step < 1 then
-				return string.format("%.2f%s", v, suffix)
+			if type(customFormat) == "function" then
+				return tostring(customFormat(v))
 			end
-			return tostring(v) .. suffix
+			local numStr
+			if decimals ~= nil then
+				numStr = string.format("%." .. tostring(decimals) .. "f", v)
+			elseif step < 1 then
+				numStr = string.format("%.2f", v)
+			else
+				numStr = tostring(v)
+			end
+			return prefix .. numStr .. suffix
 		end
 
 		local function renderValue()
@@ -1457,10 +1644,18 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local slider = {}
 		slider.Frame = holder
+		local changeListeners = {}
+
+		function slider:OnChanged(fn)
+			table.insert(changeListeners, fn)
+		end
 
 		function slider:Set(newVal)
 			value = Utilities.RoundStep(newVal, step, minVal, maxVal)
 			renderValue()
+			for _, fn in ipairs(changeListeners) do
+				fn(value)
+			end
 			if callback then
 				callback(value)
 			end
@@ -1468,6 +1663,16 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		function slider:Get()
 			return value
+		end
+
+		function slider:SetPrefix(newPrefix)
+			prefix = tostring(newPrefix or "")
+			renderValue()
+		end
+
+		function slider:SetSuffix(newSuffix)
+			suffix = tostring(newSuffix or "")
+			renderValue()
 		end
 
 		function slider:SetMinMax(newMin, newMax)
@@ -1519,6 +1724,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end,
 			})
 		end
+
+		bindDependency(slider, holder, opts.DependsOn)
 
 		return slider
 	end
@@ -1679,6 +1886,11 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		dropdown.Frame = holder
 		dropdown.Trigger = boxRow
 		dropdown.Popup = popup
+		local changeListeners = {}
+
+		function dropdown:OnChanged(fn)
+			table.insert(changeListeners, fn)
+		end
 
 		function dropdown.Close()
 			isOpen = false
@@ -1722,8 +1934,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						selected[item] = not selected[item]
 						updateDisplayText()
 						refreshOptionStates()
+						local currentVal = dropdown:Get()
+						for _, fn in ipairs(changeListeners) do
+							fn(currentVal)
+						end
 						if callback then
-							callback(dropdown:Get())
+							callback(currentVal)
 						end
 					else
 						selected = item
@@ -1731,6 +1947,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						refreshOptionStates()
 						dropdown.Close()
 						State.ActiveDropdown = nil
+						for _, fn in ipairs(changeListeners) do
+							fn(selected)
+						end
 						if callback then
 							callback(selected)
 						end
@@ -1746,8 +1965,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if multi then
 				table.clear(selected)
 				if type(val) == "table" then
-					for _, v in ipairs(val) do
-						selected[v] = true
+					for k, v in pairs(val) do
+						if type(k) == "number" then
+							selected[v] = true
+						elseif v == true then
+							selected[k] = true
+						end
 					end
 				end
 			else
@@ -1755,8 +1978,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			end
 			updateDisplayText()
 			refreshOptionStates()
+			local currentVal = dropdown:Get()
+			for _, fn in ipairs(changeListeners) do
+				fn(currentVal)
+			end
 			if callback then
-				callback(dropdown:Get())
+				callback(currentVal)
 			end
 		end
 
@@ -1831,6 +2058,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end,
 			})
 		end
+
+		bindDependency(dropdown, holder, opts.DependsOn)
 
 		return dropdown
 	end
@@ -1920,6 +2149,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			end
 		end
 
+		bindDependency(buttonObj, btn, opts.DependsOn)
+
 		return buttonObj
 	end
 
@@ -1974,6 +2205,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			})
 		end
 
+		bindDependency(swatch, row, opts.DependsOn)
+
 		return swatch
 	end
 
@@ -2016,6 +2249,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end,
 			})
 		end
+
+		bindDependency(kb, row, opts.DependsOn)
 
 		return kb
 	end
@@ -2102,6 +2337,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			})
 		end
 
+		bindDependency(tbObj, holder, opts.DependsOn)
+
 		return tbObj
 	end
 
@@ -2123,6 +2360,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		function obj:SetText(txt)
 			lbl.Text = tostring(txt or "")
 		end
+		bindDependency(obj, lbl, opts.DependsOn)
 		return obj
 	end
 
@@ -2324,13 +2562,17 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Utilities.RegisterFlag(flag, {
 				Type = "Listbox",
 				Get = function()
-					return listbox:Get()
+					bindDependency(listbox, holder, opts.DependsOn)
+
+		return listbox:Get()
 				end,
 				Set = function(val)
 					listbox:Set(val)
 				end,
 			})
 		end
+
+		bindDependency(listbox, holder, opts.DependsOn)
 
 		return listbox
 	end
@@ -2798,18 +3040,23 @@ function WindowModule.Create(opts)
 	State.ColorPickerPopup = Widgets.CreateColorPickerPopup()
 	State.KeybindMenuPopup = Widgets.CreateKeybindMenuPopup()
 
+	local okInset, topInset = pcall(function()
+		local tl, _ = Services.GuiService:GetGuiInset()
+		return tl.Y
+	end)
+	local toastTop = math.max(okInset and topInset or 0, 58) + 12
+
 	local toastHolder = Utilities.Create("Frame", {
 		Parent = overlayLayer,
-		Name = "ToastHolder",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -18, 1, -18),
-		Size = UDim2.fromOffset(260, 300),
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -18, 0, toastTop),
+		Size = UDim2.fromOffset(260, 340),
 		BackgroundTransparency = 1,
 		ZIndex = 130,
 	})
 	Utilities.Create("UIListLayout", {
 		Parent = toastHolder,
-		VerticalAlignment = Enum.VerticalAlignment.Bottom,
+		VerticalAlignment = Enum.VerticalAlignment.Top,
 		HorizontalAlignment = Enum.HorizontalAlignment.Right,
 		Padding = UDim.new(0, 6),
 	})
@@ -2991,6 +3238,18 @@ function WindowModule.Create(opts)
 		return { col1, col2, col3 }
 	end
 
+	pcall(function()
+		if isfile and readfile and isfile("fatality_configs.json") then
+			local raw = readfile("fatality_configs.json")
+			local decoded = Services.HttpService:JSONDecode(raw)
+			if type(decoded) == "table" then
+				for k, v in pairs(decoded) do
+					State.Configs[k] = v
+				end
+			end
+		end
+	end)
+
 	local configGroupbox = Widgets.BuildGroupbox(configHolder, "Configs", {
 		Height = Theme.ConfigHeight,
 		ItemPadding = 5,
@@ -2999,14 +3258,16 @@ function WindowModule.Create(opts)
 	configGroupbox.Container.Size = UDim2.new(1, -20, 1, -14)
 	local configSlot = configGroupbox:AddDropdown({
 		Text = "Slot",
-		Width = 114,
+		Width = 115,
 		Height = 18,
 		Items = { "Slot 1", "Slot 2", "Slot 3", "Slot 4", "Slot 5" },
 		Default = "Slot 1",
 	})
-	configGroupbox:AddButton({
+	configSlot.Frame.LayoutOrder = 1
+
+	local loadBtn = configGroupbox:AddButton({
 		Text = "Load config",
-		Width = 114,
+		Width = 115,
 		Height = 20,
 		Callback = function()
 			local slot = configSlot:Get()
@@ -3021,19 +3282,130 @@ function WindowModule.Create(opts)
 			end
 		end,
 	})
-	configGroupbox:AddButton({
+	loadBtn.Button.LayoutOrder = 2
+
+	local saveBtn = nil
+	local confirmRow = Utilities.Create("Frame", {
+		Parent = configGroupbox.Container,
+		Size = UDim2.fromOffset(115, 20),
+		BackgroundColor3 = Theme.RecessedBg,
+		BorderSizePixel = 0,
+		Visible = false,
+		LayoutOrder = 3,
+		ZIndex = 4,
+	})
+	local confirmOuterStroke = Utilities.ApplyBorder(confirmRow, Theme.RecessedBorder, 1)
+
+	Utilities.Create("Frame", {
+		Parent = confirmRow,
+		Position = UDim2.fromOffset(57, 0),
+		Size = UDim2.fromOffset(1, 20),
+		BackgroundColor3 = Theme.RecessedBorder,
+		BorderSizePixel = 0,
+		ZIndex = 6,
+	})
+
+	local function buildSplitAction(xPos, widthPx, textStr, onClick)
+		local halfBtn = Utilities.Create("TextButton", {
+			Parent = confirmRow,
+			Position = UDim2.fromOffset(xPos, 1),
+			Size = UDim2.fromOffset(widthPx, 18),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 5,
+		})
+		local halfFill = Utilities.Create("Frame", {
+			Parent = halfBtn,
+			Size = UDim2.fromScale(1, 1),
+			BorderSizePixel = 0,
+			ZIndex = 5,
+		})
+		local grad = Utilities.ApplyPinkGradient(halfFill, true)
+		Utilities.Create("TextLabel", {
+			Parent = halfBtn,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = Theme.FontSemibold,
+			TextSize = 11,
+			TextColor3 = Theme.TextActive,
+			Text = textStr,
+			ZIndex = 7,
+		})
+		Utilities.Track(halfBtn.MouseEnter:Connect(function()
+			Utilities.Tween(confirmOuterStroke, 0.1, { Color = Theme.RecessedBorderHover })
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentHighlight),
+				ColorSequenceKeypoint.new(1, Theme.Accent),
+			})
+		end))
+		Utilities.Track(halfBtn.MouseLeave:Connect(function()
+			Utilities.Tween(confirmOuterStroke, 0.1, { Color = Theme.RecessedBorder })
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentTop),
+				ColorSequenceKeypoint.new(1, Theme.AccentBottom),
+			})
+		end))
+		Utilities.Track(halfBtn.MouseButton1Down:Connect(function()
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentBottom),
+				ColorSequenceKeypoint.new(1, Theme.AccentTop),
+			})
+		end))
+		Utilities.Track(halfBtn.MouseButton1Up:Connect(function()
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentTop),
+				ColorSequenceKeypoint.new(1, Theme.AccentBottom),
+			})
+		end))
+		Utilities.Track(halfBtn.MouseButton1Click:Connect(onClick))
+	end
+
+	local function setConfirmState(pending)
+		if saveBtn then
+			saveBtn.Button.Visible = not pending
+		end
+		confirmRow.Visible = pending
+	end
+
+	saveBtn = configGroupbox:AddButton({
 		Text = "Save config",
-		Width = 114,
+		Width = 115,
 		Height = 20,
 		Callback = function()
-			local slot = configSlot:Get()
-			State.Configs[slot] = windowObj:ExportSerializedConfig()
-			if windowObj.OnConfigSave then
-				windowObj.OnConfigSave(slot)
-			end
-			windowObj:Notify("Configs", "Saved " .. tostring(slot), 2.5)
+			setConfirmState(true)
+			windowObj:Notify("Configs", "Confirm save to " .. tostring(configSlot:Get()) .. "?", 2.5)
 		end,
 	})
+	saveBtn.Button.LayoutOrder = 3
+
+	buildSplitAction(1, 55, "Confirm", function()
+		local slot = configSlot:Get()
+		State.Configs[slot] = windowObj:ExportSerializedConfig()
+		pcall(function()
+			if writefile then
+				writefile("fatality_configs.json", Services.HttpService:JSONEncode(State.Configs))
+			end
+		end)
+		if windowObj.OnConfigSave then
+			windowObj.OnConfigSave(slot)
+		end
+		setConfirmState(false)
+		windowObj:Notify("Configs", "Saved " .. tostring(slot), 2.5)
+	end)
+
+	buildSplitAction(59, 55, "Cancel", function()
+		setConfirmState(false)
+		windowObj:Notify("Configs", "Save cancelled", 2)
+	end)
+
+	configSlot:OnChanged(function()
+		if confirmRow.Visible then
+			setConfirmState(false)
+		end
+	end)
+
 	windowObj.ConfigGroupbox = configGroupbox
 	windowObj.ConfigSlotDropdown = configSlot
 
