@@ -33,8 +33,11 @@ local Theme = {
 	FontBold = Enum.Font.GothamBold,
 	WindowWidth = 780,
 	WindowHeight = 620,
+	BorderThickness = 3,
 	HeaderHeight = 56,
-	SubTabHeight = 34,
+	SubTabHeight = 28,
+	LogoTextSize = 26,
+	TabTextSize = 16,
 	OuterPadding = 14,
 	ColumnGap = 16,
 	Col1Width = 238,
@@ -1330,9 +1333,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local hovered = false
 		local function updateVisual()
-			fill.Visible = enabled
+			fill.Visible = enabled or hovered
 			local targetColor = enabled and Theme.TextActive or (hovered and Theme.TextActive or Theme.TextRegular)
-			local targetBorder = hovered and Theme.RecessedBorderHover or Theme.RecessedBorder
+			local targetBorder = hovered and Theme.Accent or Theme.RecessedBorder
 			Utilities.Tween(label, 0.1, { TextColor3 = targetColor })
 			Utilities.Tween(boxStroke, 0.1, { Color = targetBorder })
 		end
@@ -3062,12 +3065,12 @@ function WindowModule.Create(opts)
 	})
 	State.ToastHolder = toastHolder
 
+	local borderPad = Theme.BorderThickness
 	local borderFrame = Utilities.Create("Frame", {
 		Parent = screenGui,
-		Name = "OuterAnimatedBorder",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromOffset(width + 4, height + 4),
+		Size = UDim2.fromOffset(width + borderPad * 2, height + borderPad * 2),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		ZIndex = 1,
@@ -3087,8 +3090,7 @@ function WindowModule.Create(opts)
 
 	local mainWindow = Utilities.Create("Frame", {
 		Parent = borderFrame,
-		Name = "MainWindow",
-		Position = UDim2.fromOffset(2, 2),
+		Position = UDim2.fromOffset(borderPad, borderPad),
 		Size = UDim2.fromOffset(width, height),
 		BackgroundColor3 = Theme.WindowBase,
 		BorderSizePixel = 0,
@@ -3098,7 +3100,6 @@ function WindowModule.Create(opts)
 
 	local header = Utilities.Create("Frame", {
 		Parent = mainWindow,
-		Name = "Header",
 		Size = UDim2.new(1, 0, 0, Theme.HeaderHeight),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
@@ -3123,37 +3124,34 @@ function WindowModule.Create(opts)
 
 	local logoHolder = Utilities.Create("Frame", {
 		Parent = header,
-		Name = "LogoGlitch",
-		Size = UDim2.fromOffset(132, Theme.HeaderHeight),
+		Size = UDim2.fromOffset(148, Theme.HeaderHeight),
 		Position = UDim2.fromOffset(16, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 	})
 
-	local function createLogoLayer(name, color, offsetX, z)
+	local function createLogoLayer(color, offsetX, z)
 		return Utilities.Create("TextLabel", {
 			Parent = logoHolder,
-			Name = name,
 			Size = UDim2.fromScale(1, 1),
 			Position = UDim2.fromOffset(offsetX, 0),
 			BackgroundTransparency = 1,
 			Font = Theme.FontBold,
-			TextSize = 22,
+			TextSize = Theme.LogoTextSize,
 			TextColor3 = color,
 			Text = titleText,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			ZIndex = z,
 		})
 	end
-	createLogoLayer("CyanOffset", Theme.GlitchCyan, -2, 4)
-	createLogoLayer("PinkOffset", Theme.Accent, 2, 5)
-	createLogoLayer("PrimaryWhite", Theme.TextActive, 0, 6)
+	createLogoLayer(Theme.GlitchCyan, -2, 4)
+	createLogoLayer(Theme.Accent, 2, 5)
+	createLogoLayer(Theme.TextActive, 0, 6)
 
 	local tabContainer = Utilities.Create("Frame", {
 		Parent = header,
-		Name = "TabContainer",
-		Size = UDim2.new(1, -165, 1, 0),
-		Position = UDim2.fromOffset(158, 0),
+		Size = UDim2.new(1, -184, 1, 0),
+		Position = UDim2.fromOffset(172, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 	})
@@ -3486,13 +3484,12 @@ function WindowModule.Create(opts)
 		local tabIcon = tabOpts.Icon
 		local hasIconSlot = Utilities.IsValidAsset(tabIcon)
 
-		local textBounds = Services.TextService:GetTextSize(tabName, 14, Theme.FontBold, Vector2.new(300, 30))
+		local textBounds = Services.TextService:GetTextSize(tabName, Theme.TabTextSize, Theme.FontBold, Vector2.new(300, 30))
 		local contentWidth = textBounds.X + (hasIconSlot and 20 or 0)
 		local btnWidth = contentWidth + 8
 
 		local tabBtn = Utilities.Create("TextButton", {
 			Parent = tabContainer,
-			Name = "Tab_" .. tabName,
 			Size = UDim2.fromOffset(btnWidth, Theme.HeaderHeight),
 			BackgroundTransparency = 1,
 			Text = "",
@@ -3505,10 +3502,9 @@ function WindowModule.Create(opts)
 		if hasIconSlot then
 			iconLabel = Utilities.Create("ImageLabel", {
 				Parent = tabBtn,
-				Name = "Icon",
 				AnchorPoint = Vector2.new(0, 0.5),
 				Position = UDim2.new(0, 4, 0.5, 0),
-				Size = UDim2.fromOffset(15, 15),
+				Size = UDim2.fromOffset(16, 16),
 				BackgroundTransparency = 1,
 				Image = tabIcon,
 				ImageColor3 = Theme.TextInactive,
@@ -3519,12 +3515,11 @@ function WindowModule.Create(opts)
 
 		local textLabel = Utilities.Create("TextLabel", {
 			Parent = tabBtn,
-			Name = "Title",
 			Size = hasIconSlot and UDim2.fromOffset(textBounds.X, Theme.HeaderHeight) or UDim2.fromScale(1, 1),
 			Position = UDim2.fromOffset(hasIconSlot and 24 or 0, 0),
 			BackgroundTransparency = 1,
 			Font = Theme.FontBold,
-			TextSize = 14,
+			TextSize = Theme.TabTextSize,
 			TextColor3 = Theme.TextInactive,
 			Text = tabName,
 			TextXAlignment = hasIconSlot and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center,
@@ -3533,10 +3528,9 @@ function WindowModule.Create(opts)
 
 		local underline = Utilities.Create("Frame", {
 			Parent = tabBtn,
-			Name = "Underline",
-			AnchorPoint = Vector2.new(0.5, 1),
-			Position = UDim2.new(0.5, 0, 1, 0),
-			Size = UDim2.fromOffset(contentWidth + 4, 2),
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.new(0.5, 0, 0.5, 11),
+			Size = UDim2.fromOffset(contentWidth + 2, 2),
 			BackgroundColor3 = Theme.Accent,
 			BorderSizePixel = 0,
 			Visible = false,
@@ -3545,7 +3539,6 @@ function WindowModule.Create(opts)
 
 		local tabPage = Utilities.Create("Frame", {
 			Parent = contentArea,
-			Name = "Page_" .. tabName,
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
 			Visible = false,
@@ -3554,11 +3547,10 @@ function WindowModule.Create(opts)
 
 		local subTabBar = Utilities.Create("Frame", {
 			Parent = tabPage,
-			Name = "SubTabBar",
 			Size = UDim2.new(1, 0, 0, Theme.SubTabHeight),
 			BackgroundColor3 = Theme.SubTabBg,
 			BorderSizePixel = 0,
-			Visible = false,
+			Visible = true,
 			ZIndex = 3,
 		})
 		Utilities.Create("Frame", {
@@ -3629,7 +3621,14 @@ function WindowModule.Create(opts)
 		function tabObj:AddGroupbox(gbOpts)
 			gbOpts = gbOpts or {}
 			if not directColumns then
-				directColumns = createColumnsSurface(tabPage, Theme.OuterPadding)
+				local directPage = Utilities.Create("Frame", {
+					Parent = tabPage,
+					Position = UDim2.fromOffset(0, Theme.SubTabHeight),
+					Size = UDim2.new(1, 0, 1, -Theme.SubTabHeight),
+					BackgroundTransparency = 1,
+					ZIndex = 2,
+				})
+				directColumns = createColumnsSurface(directPage, Theme.OuterPadding)
 			end
 			local colIdx = math.clamp(gbOpts.Column or 1, 1, 3)
 			return Widgets.BuildGroupbox(directColumns[colIdx], gbOpts.Title or "Section", gbOpts)
