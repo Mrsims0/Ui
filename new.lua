@@ -19,6 +19,7 @@ local Theme = {
 	RecessedBg = Color3.fromHex("141029"),
 	RecessedBorder = Color3.fromHex("322C5C"),
 	RecessedBorderHover = Color3.fromHex("6B63AB"),
+	HoverBorder = Color3.fromHex("8F194B"),
 	Accent = Color3.fromHex("EB055A"),
 	AccentTop = Color3.fromHex("F5186B"),
 	AccentBottom = Color3.fromHex("B50747"),
@@ -682,7 +683,7 @@ function Widgets.CreateColorPickerPopup()
 	local function updateRainbowVisual()
 		rainbowFill.Visible = rainbowEnabled or rainbowHovered
 		rainbowLabel.TextColor3 = (rainbowEnabled or rainbowHovered) and Theme.TextActive or Theme.TextRegular
-		rainbowStroke.Color = rainbowHovered and Theme.Accent or Theme.RecessedBorder
+		rainbowStroke.Color = rainbowHovered and Theme.HoverBorder or Theme.RecessedBorder
 	end
 
 	Utilities.Track(rainbowRow.MouseEnter:Connect(function()
@@ -1030,7 +1031,7 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 	table.insert(State.Swatches, obj)
 
 	Utilities.Track(swatch.MouseEnter:Connect(function()
-		Utilities.Tween(swatchStroke, 0.1, { Color = Theme.RecessedBorderHover })
+		Utilities.Tween(swatchStroke, 0.1, { Color = Theme.HoverBorder })
 	end))
 
 	Utilities.Track(swatch.MouseLeave:Connect(function()
@@ -1100,7 +1101,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 		elseif badgeHovered then
 			badge.TextColor3 = Theme.TextActive
 			Utilities.Tween(badge, 0.1, { BackgroundColor3 = hoverBg })
-			Utilities.Tween(stroke, 0.1, { Color = Theme.RecessedBorderHover })
+			Utilities.Tween(stroke, 0.1, { Color = Theme.HoverBorder })
 		else
 			badge.TextColor3 = Theme.TextActive
 			Utilities.Tween(badge, 0.1, { BackgroundColor3 = normalBg })
@@ -1556,7 +1557,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local function updateVisual()
 			fill.Visible = enabled or hovered
 			local targetColor = enabled and Theme.TextActive or (hovered and Theme.TextActive or Theme.TextRegular)
-			local targetBorder = hovered and Theme.Accent or Theme.RecessedBorder
+			local targetBorder = hovered and Theme.HoverBorder or Theme.RecessedBorder
 			Utilities.Tween(label, 0.1, { TextColor3 = targetColor })
 			Utilities.Tween(boxStroke, 0.1, { Color = targetBorder })
 		end
@@ -1788,7 +1789,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Text = "-",
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(minusBtn, Theme.RecessedBorder, 1)
+		local minusStroke = Utilities.ApplyBorder(minusBtn, Theme.RecessedBorder, 1)
 
 		local plusBtn = Utilities.Create("TextButton", {
 			Parent = holder,
@@ -1804,7 +1805,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Text = "+",
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(plusBtn, Theme.RecessedBorder, 1)
+		local plusStroke = Utilities.ApplyBorder(plusBtn, Theme.RecessedBorder, 1)
 
 		local track = Utilities.Create("TextButton", {
 			Parent = holder,
@@ -1817,7 +1818,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ClipsDescendants = true,
 			ZIndex = 3,
 		})
-		Utilities.ApplyBorder(track, Theme.RecessedBorder, 1)
+		local trackStroke = Utilities.ApplyBorder(track, Theme.RecessedBorder, 1)
 
 		local fill = Utilities.Create("Frame", {
 			Parent = track,
@@ -1908,10 +1909,27 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			slider:Set(raw)
 		end
 
+		Utilities.Track(track.MouseEnter:Connect(function()
+			Utilities.Tween(trackStroke, 0.1, { Color = Theme.HoverBorder })
+		end))
+
+		Utilities.Track(track.MouseLeave:Connect(function()
+			if State.ActiveSlider ~= slider then
+				Utilities.Tween(trackStroke, 0.1, { Color = Theme.RecessedBorder })
+			end
+		end))
+
 		Utilities.Track(track.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				State.ActiveSlider = slider
+				Utilities.Tween(trackStroke, 0.1, { Color = Theme.Accent })
 				slider:UpdateFromPosition(input.Position.X)
+			end
+		end))
+
+		Utilities.Track(Services.UserInputService.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 and State.ActiveSlider == slider then
+				Utilities.Tween(trackStroke, 0.1, { Color = Theme.RecessedBorder })
 			end
 		end))
 
@@ -1923,12 +1941,18 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			slider:Set(value + step)
 		end))
 
-		for _, micro in ipairs({ minusBtn, plusBtn }) do
-			Utilities.Track(micro.MouseEnter:Connect(function()
-				Utilities.Tween(micro, 0.08, { TextColor3 = Theme.TextActive })
+		local microPairs = {
+			{ btn = minusBtn, stroke = minusStroke },
+			{ btn = plusBtn, stroke = plusStroke },
+		}
+		for _, pair in ipairs(microPairs) do
+			Utilities.Track(pair.btn.MouseEnter:Connect(function()
+				Utilities.Tween(pair.btn, 0.08, { TextColor3 = Theme.TextActive })
+				Utilities.Tween(pair.stroke, 0.08, { Color = Theme.HoverBorder })
 			end))
-			Utilities.Track(micro.MouseLeave:Connect(function()
-				Utilities.Tween(micro, 0.08, { TextColor3 = Theme.TextRegular })
+			Utilities.Track(pair.btn.MouseLeave:Connect(function()
+				Utilities.Tween(pair.btn, 0.08, { TextColor3 = Theme.TextRegular })
+				Utilities.Tween(pair.stroke, 0.08, { Color = Theme.RecessedBorder })
 			end))
 		end
 
@@ -2003,7 +2027,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			BorderSizePixel = 0,
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(boxRow, Theme.RecessedBorder, 1)
+		local boxStroke = Utilities.ApplyBorder(boxRow, Theme.RecessedBorder, 1)
 
 		local valueLabel = Utilities.Create("TextLabel", {
 			Parent = boxRow,
@@ -2029,18 +2053,42 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		})
 		Utilities.ApplyPinkGradient(arrowBtn, true)
 
+		local barColorClosed = Color3.fromRGB(12, 10, 20)
+		local arrowBars = {}
 		local barStartY = math.floor((ddHeight - 7) / 2)
 		for barIndex = 0, 2 do
-			Utilities.Create("Frame", {
+			local bar = Utilities.Create("Frame", {
 				Parent = arrowBtn,
 				AnchorPoint = Vector2.new(0.5, 0),
 				Size = UDim2.fromOffset(10, 1),
 				Position = UDim2.new(0.5, 0, 0, barStartY + barIndex * 3),
-				BackgroundColor3 = Theme.TextActive,
+				BackgroundColor3 = barColorClosed,
 				BorderSizePixel = 0,
 				ZIndex = 7,
 			})
+			table.insert(arrowBars, bar)
 		end
+
+		local boxHovered = false
+		local isOpen = false
+		local function syncDropdownStateVisual()
+			local barColor = isOpen and Theme.TextActive or barColorClosed
+			for _, bar in ipairs(arrowBars) do
+				bar.BackgroundColor3 = barColor
+			end
+			local strokeColor = isOpen and Theme.Accent or (boxHovered and Theme.HoverBorder or Theme.RecessedBorder)
+			Utilities.Tween(boxStroke, 0.1, { Color = strokeColor })
+		end
+
+		Utilities.Track(boxRow.MouseEnter:Connect(function()
+			boxHovered = true
+			syncDropdownStateVisual()
+		end))
+
+		Utilities.Track(boxRow.MouseLeave:Connect(function()
+			boxHovered = false
+			syncDropdownStateVisual()
+		end))
 
 		local popup = Utilities.Create("Frame", {
 			Parent = State.OverlayLayer,
@@ -2070,7 +2118,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		})
 
-		local isOpen = false
 		local rowButtons = {}
 
 		local function updateDisplayText()
@@ -2116,6 +2163,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		function dropdown.Close()
 			isOpen = false
 			popup.Visible = false
+			syncDropdownStateVisual()
 		end
 
 		local function rebuildOptions()
@@ -2262,6 +2310,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			popup.Size = UDim2.fromOffset(bSize.X, popH)
 			popup.Visible = true
 			isOpen = true
+			syncDropdownStateVisual()
 			State.ActiveDropdown = dropdown
 		end))
 
@@ -2322,7 +2371,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		})
 
 		Utilities.Track(btn.MouseEnter:Connect(function()
-			Utilities.Tween(outerStroke, 0.1, { Color = Theme.RecessedBorderHover })
+			Utilities.Tween(outerStroke, 0.1, { Color = Theme.HoverBorder })
 			grad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0, Theme.AccentHighlight),
 				ColorSequenceKeypoint.new(1, Theme.Accent),
@@ -2519,14 +2568,31 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ClearTextOnFocus = false,
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(inputBox, Theme.RecessedBorder, 1)
+		local tbStroke = Utilities.ApplyBorder(inputBox, Theme.RecessedBorder, 1)
 		Utilities.Create("UIPadding", {
 			Parent = inputBox,
 			PaddingLeft = UDim.new(0, 7),
 			PaddingRight = UDim.new(0, 7),
 		})
 
+		Utilities.Track(inputBox.MouseEnter:Connect(function()
+			if not inputBox:IsFocused() then
+				Utilities.Tween(tbStroke, 0.1, { Color = Theme.HoverBorder })
+			end
+		end))
+
+		Utilities.Track(inputBox.MouseLeave:Connect(function()
+			if not inputBox:IsFocused() then
+				Utilities.Tween(tbStroke, 0.1, { Color = Theme.RecessedBorder })
+			end
+		end))
+
+		Utilities.Track(inputBox.Focused:Connect(function()
+			Utilities.Tween(tbStroke, 0.1, { Color = Theme.Accent })
+		end))
+
 		Utilities.Track(inputBox.FocusLost:Connect(function()
+			Utilities.Tween(tbStroke, 0.1, { Color = Theme.RecessedBorder })
 			if callback then
 				callback(inputBox.Text)
 			end
@@ -2621,12 +2687,28 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				ClearTextOnFocus = false,
 				ZIndex = 4,
 			})
-			Utilities.ApplyBorder(searchBox, Theme.RecessedBorder, 1)
+			local searchStroke = Utilities.ApplyBorder(searchBox, Theme.RecessedBorder, 1)
 			Utilities.Create("UIPadding", {
 				Parent = searchBox,
 				PaddingLeft = UDim.new(0, 7),
 				PaddingRight = UDim.new(0, 7),
 			})
+			Utilities.Track(searchBox.MouseEnter:Connect(function()
+				if not searchBox:IsFocused() then
+					Utilities.Tween(searchStroke, 0.1, { Color = Theme.HoverBorder })
+				end
+			end))
+			Utilities.Track(searchBox.MouseLeave:Connect(function()
+				if not searchBox:IsFocused() then
+					Utilities.Tween(searchStroke, 0.1, { Color = Theme.RecessedBorder })
+				end
+			end))
+			Utilities.Track(searchBox.Focused:Connect(function()
+				Utilities.Tween(searchStroke, 0.1, { Color = Theme.Accent })
+			end))
+			Utilities.Track(searchBox.FocusLost:Connect(function()
+				Utilities.Tween(searchStroke, 0.1, { Color = Theme.RecessedBorder })
+			end))
 			listY = 25
 		end
 
@@ -2639,7 +2721,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ClipsDescendants = true,
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(listFrame, Theme.RecessedBorder, 1)
+		local listStroke = Utilities.ApplyBorder(listFrame, Theme.RecessedBorder, 1)
+		Utilities.Track(listFrame.MouseEnter:Connect(function()
+			Utilities.Tween(listStroke, 0.1, { Color = Theme.HoverBorder })
+		end))
+		Utilities.Track(listFrame.MouseLeave:Connect(function()
+			Utilities.Tween(listStroke, 0.1, { Color = Theme.RecessedBorder })
+		end))
 
 		local scroll = Utilities.Create("ScrollingFrame", {
 			Parent = listFrame,
@@ -3836,10 +3924,209 @@ function WindowModule.Create(opts)
 			windowObj:SelectTab(tabObj)
 		end))
 
-		function tabObj:AddGroupbox(gbOpts)
-			gbOpts = gbOpts or {}
+		local function attachWeaponBar(targetPage, targetColumns, weaponItems)
+			weaponItems = weaponItems or {}
+			local barWidth = Theme.Col1Width + Theme.ColumnGap + Theme.Col2Width
+			local barFrame = Utilities.Create("Frame", {
+				Parent = targetPage,
+				Position = UDim2.fromOffset(Theme.OuterPadding, Theme.OuterPadding),
+				Size = UDim2.fromOffset(barWidth, Theme.WeaponBarHeight),
+				BackgroundColor3 = Theme.GroupboxBg,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+			})
+			Utilities.ApplyBorder(barFrame, Theme.GroupboxBorder, 1)
+
+			targetColumns[1].Visible = false
+			targetColumns[2].Visible = false
+
+			local slotCount = math.max(1, #weaponItems)
+			local slotWidth = barWidth / slotCount
+			local weaponTop = Theme.OuterPadding + Theme.WeaponBarHeight + 12
+
+			local weaponBarObj = {}
+			weaponBarObj.Slots = {}
+			weaponBarObj.ActiveSlot = nil
+
+			function weaponBarObj:SelectWeapon(targetSlot)
+				for _, slot in ipairs(weaponBarObj.Slots) do
+					local isSelected = slot == targetSlot
+					slot.SetActive(isSelected)
+				end
+				weaponBarObj.ActiveSlot = targetSlot
+				if weaponBarObj.OnChanged and targetSlot then
+					weaponBarObj.OnChanged(targetSlot.Name)
+				end
+			end
+
+			local weaponFont = Utilities.LoadWeaponFont()
+
+			for idx, wInfo in ipairs(weaponItems) do
+				local wName = type(wInfo) == "table" and (wInfo.Name or ("Weapon " .. idx)) or tostring(wInfo)
+				local wShort = type(wInfo) == "table" and (wInfo.ShortName or wName) or wName
+				local wIcon = type(wInfo) == "table" and (wInfo.Icon or "") or ""
+				local wGlyph = type(wInfo) == "table" and (wInfo.Glyph or "") or ""
+				local useGlyph = weaponFont ~= nil and wGlyph ~= ""
+				local useImg = (not useGlyph) and Utilities.IsValidAsset(wIcon)
+
+				local slotBtn = Utilities.Create("TextButton", {
+					Parent = barFrame,
+					Text = "",
+					AutoButtonColor = false,
+					Position = UDim2.fromOffset(math.round((idx - 1) * slotWidth), 0),
+					Size = UDim2.fromOffset(math.round(slotWidth), Theme.WeaponBarHeight),
+					BackgroundTransparency = 1,
+					ZIndex = 5,
+				})
+
+				local slotBg = Utilities.Create("Frame", {
+					Parent = slotBtn,
+					Size = UDim2.fromScale(1, 1),
+					BackgroundColor3 = Color3.new(1, 1, 1),
+					BackgroundTransparency = 1,
+					BorderSizePixel = 0,
+					ZIndex = 4,
+				})
+				Utilities.Create("UIGradient", {
+					Parent = slotBg,
+					Rotation = 90,
+					Color = ColorSequence.new({
+						ColorSequenceKeypoint.new(0, Color3.fromHex("3A2050")),
+						ColorSequenceKeypoint.new(1, Color3.fromHex("21193F")),
+					}),
+				})
+
+				local glyphLabel = nil
+				if useGlyph then
+					glyphLabel = Utilities.Create("TextLabel", {
+						Parent = slotBtn,
+						Size = UDim2.new(1, -6, 1, -4),
+						Position = UDim2.fromOffset(3, 0),
+						BackgroundTransparency = 1,
+						FontFace = weaponFont,
+						TextSize = 24,
+						TextColor3 = Theme.TextInactive,
+						Text = wGlyph,
+						ZIndex = 6,
+					})
+				end
+
+				local img = Utilities.Create("ImageLabel", {
+					Parent = slotBtn,
+					AnchorPoint = Vector2.new(0.5, 0.5),
+					Position = UDim2.fromScale(0.5, 0.48),
+					Size = UDim2.fromOffset(62, 28),
+					BackgroundTransparency = 1,
+					Image = wIcon,
+					ImageColor3 = Theme.TextInactive,
+					ScaleType = Enum.ScaleType.Fit,
+					Visible = useImg,
+					ZIndex = 6,
+				})
+
+				local fallbackLabel = Utilities.Create("TextLabel", {
+					Parent = slotBtn,
+					Size = UDim2.new(1, -6, 1, -4),
+					Position = UDim2.fromOffset(3, 0),
+					BackgroundTransparency = 1,
+					Font = Theme.FontBold,
+					TextSize = 10,
+					TextColor3 = Theme.TextInactive,
+					Text = string.upper(wShort),
+					Visible = (not useGlyph) and (not useImg),
+					ZIndex = 6,
+				})
+
+				local activeLine = Utilities.Create("Frame", {
+					Parent = slotBtn,
+					AnchorPoint = Vector2.new(0, 1),
+					Position = UDim2.new(0, 0, 1, 0),
+					Size = UDim2.new(1, 0, 0, 2),
+					BackgroundColor3 = Theme.Accent,
+					BorderSizePixel = 0,
+					Visible = false,
+					ZIndex = 7,
+				})
+
+				local wCol1 = buildColumnScroll(
+					targetPage,
+					Theme.OuterPadding,
+					Theme.Col1Width,
+					weaponTop,
+					Theme.OuterPadding
+				)
+				local wCol2 = buildColumnScroll(
+					targetPage,
+					Theme.OuterPadding + Theme.Col1Width + Theme.ColumnGap,
+					Theme.Col2Width,
+					weaponTop,
+					Theme.OuterPadding
+				)
+				wCol1.Visible = false
+				wCol2.Visible = false
+
+				local slotObj = {}
+				slotObj.Name = wName
+				slotObj.Hovered = false
+
+				local function updateSlotVisual(active)
+					local col = active and Theme.TextActive or (slotObj.Hovered and Color3.fromHex("D4CEF0") or Theme.TextInactive)
+					local bgTrans = active and 0.15 or (slotObj.Hovered and 0.45 or 1)
+					if glyphLabel then
+						Utilities.Tween(glyphLabel, 0.12, { TextColor3 = col })
+					end
+					Utilities.Tween(img, 0.12, { ImageColor3 = col })
+					Utilities.Tween(fallbackLabel, 0.12, { TextColor3 = col })
+					Utilities.Tween(slotBg, 0.12, { BackgroundTransparency = bgTrans })
+					activeLine.Visible = active
+				end
+
+				function slotObj.SetActive(active)
+					wCol1.Visible = active
+					wCol2.Visible = active
+					updateSlotVisual(active)
+				end
+
+				function slotObj:AddGroupbox(gbOpts)
+					gbOpts = gbOpts or {}
+					local targetCol = gbOpts.Column == 2 and wCol2 or wCol1
+					return Widgets.BuildGroupbox(targetCol, gbOpts.Title or wName, gbOpts)
+				end
+
+				Utilities.Track(slotBtn.MouseEnter:Connect(function()
+					slotObj.Hovered = true
+					if weaponBarObj.ActiveSlot ~= slotObj then
+						updateSlotVisual(false)
+					end
+				end))
+
+				Utilities.Track(slotBtn.MouseLeave:Connect(function()
+					slotObj.Hovered = false
+					if weaponBarObj.ActiveSlot ~= slotObj then
+						updateSlotVisual(false)
+					end
+				end))
+
+				Utilities.Track(slotBtn.MouseButton1Click:Connect(function()
+					Widgets.ClosePopups()
+					weaponBarObj:SelectWeapon(slotObj)
+				end))
+
+				table.insert(weaponBarObj.Slots, slotObj)
+				weaponBarObj[wName] = slotObj
+			end
+
+			if #weaponBarObj.Slots > 0 then
+				weaponBarObj:SelectWeapon(weaponBarObj.Slots[1])
+			end
+
+			return weaponBarObj
+		end
+
+		local directPage = nil
+		local function ensureDirectSurface()
 			if not directColumns then
-				local directPage = Utilities.Create("Frame", {
+				directPage = Utilities.Create("Frame", {
 					Parent = tabPage,
 					Position = UDim2.fromOffset(0, Theme.SubTabHeight),
 					Size = UDim2.new(1, 0, 1, -Theme.SubTabHeight),
@@ -3848,8 +4135,18 @@ function WindowModule.Create(opts)
 				})
 				directColumns = createColumnsSurface(directPage, Theme.OuterPadding)
 			end
+		end
+
+		function tabObj:AddGroupbox(gbOpts)
+			gbOpts = gbOpts or {}
+			ensureDirectSurface()
 			local colIdx = math.clamp(gbOpts.Column or 1, 1, 3)
 			return Widgets.BuildGroupbox(directColumns[colIdx], gbOpts.Title or "Section", gbOpts)
+		end
+
+		function tabObj:AddWeaponBar(weaponItems)
+			ensureDirectSurface()
+			return attachWeaponBar(directPage, directColumns, weaponItems)
 		end
 
 		function tabObj:AddSubTab(subOpts)
@@ -3860,7 +4157,6 @@ function WindowModule.Create(opts)
 			local subBounds = Services.TextService:GetTextSize(subName, 12, Theme.FontBold, Vector2.new(250, 24))
 			local subBtn = Utilities.Create("TextButton", {
 				Parent = subTabList,
-				Name = "SubTab_" .. subName,
 				Size = UDim2.fromOffset(subBounds.X + 6, Theme.SubTabHeight),
 				BackgroundTransparency = 1,
 				AutoButtonColor = false,
@@ -3886,7 +4182,6 @@ function WindowModule.Create(opts)
 
 			local subPage = Utilities.Create("Frame", {
 				Parent = tabPage,
-				Name = "SubPage_" .. subName,
 				Position = UDim2.fromOffset(0, Theme.SubTabHeight),
 				Size = UDim2.new(1, 0, 1, -Theme.SubTabHeight),
 				BackgroundTransparency = 1,
@@ -3939,189 +4234,8 @@ function WindowModule.Create(opts)
 			end
 
 			function subObj:AddWeaponBar(weaponItems)
-				weaponItems = weaponItems or {}
-				local barWidth = Theme.Col1Width + Theme.ColumnGap + Theme.Col2Width
-				local barFrame = Utilities.Create("Frame", {
-					Parent = subPage,
-					Name = "WeaponBar",
-					Position = UDim2.fromOffset(Theme.OuterPadding, Theme.OuterPadding),
-					Size = UDim2.fromOffset(barWidth, Theme.WeaponBarHeight),
-					BackgroundColor3 = Theme.GroupboxBg,
-					BorderSizePixel = 0,
-					ZIndex = 4,
-				})
-				Utilities.ApplyBorder(barFrame, Theme.GroupboxBorder, 1)
-
-				subColumns[1].Visible = false
-				subColumns[2].Visible = false
-
-				local slotCount = math.max(1, #weaponItems)
-				local slotWidth = barWidth / slotCount
-				local weaponTop = Theme.OuterPadding + Theme.WeaponBarHeight + 12
-
-				local weaponBarObj = {}
-				weaponBarObj.Slots = {}
-				weaponBarObj.ActiveSlot = nil
-
-				function weaponBarObj:SelectWeapon(targetSlot)
-					for _, slot in ipairs(weaponBarObj.Slots) do
-						local isSelected = slot == targetSlot
-						slot.SetActive(isSelected)
-					end
-					weaponBarObj.ActiveSlot = targetSlot
-					if weaponBarObj.OnChanged and targetSlot then
-						weaponBarObj.OnChanged(targetSlot.Name)
-					end
-				end
-
-				local weaponFont = Utilities.LoadWeaponFont()
-
-				for idx, wInfo in ipairs(weaponItems) do
-					local wName = type(wInfo) == "table" and (wInfo.Name or ("Weapon " .. idx)) or tostring(wInfo)
-					local wShort = type(wInfo) == "table" and (wInfo.ShortName or wName) or wName
-					local wIcon = type(wInfo) == "table" and (wInfo.Icon or "") or ""
-					local wGlyph = type(wInfo) == "table" and (wInfo.Glyph or "") or ""
-					local useGlyph = weaponFont ~= nil and wGlyph ~= ""
-					local useImg = (not useGlyph) and Utilities.IsValidAsset(wIcon)
-
-					local slotBtn = Utilities.Create("TextButton", {
-						Parent = barFrame,
-						Name = "Weapon_" .. wName,
-						Text = "",
-						AutoButtonColor = false,
-						Position = UDim2.fromOffset(math.round((idx - 1) * slotWidth), 0),
-						Size = UDim2.fromOffset(math.round(slotWidth), Theme.WeaponBarHeight),
-						BackgroundTransparency = 1,
-						ZIndex = 5,
-					})
-
-					local glyphLabel = nil
-					if useGlyph then
-						glyphLabel = Utilities.Create("TextLabel", {
-							Parent = slotBtn,
-							Name = "Glyph",
-							Size = UDim2.new(1, -6, 1, -4),
-							Position = UDim2.fromOffset(3, 0),
-							BackgroundTransparency = 1,
-							FontFace = weaponFont,
-							TextSize = 24,
-							TextColor3 = Theme.TextInactive,
-							Text = wGlyph,
-							ZIndex = 6,
-						})
-					end
-
-					local img = Utilities.Create("ImageLabel", {
-						Parent = slotBtn,
-						Name = "Silhouette",
-						AnchorPoint = Vector2.new(0.5, 0.5),
-						Position = UDim2.fromScale(0.5, 0.48),
-						Size = UDim2.fromOffset(62, 28),
-						BackgroundTransparency = 1,
-						Image = wIcon,
-						ImageColor3 = Theme.TextInactive,
-						ScaleType = Enum.ScaleType.Fit,
-						Visible = useImg,
-						ZIndex = 6,
-					})
-
-					local fallbackLabel = Utilities.Create("TextLabel", {
-						Parent = slotBtn,
-						Name = "FallbackText",
-						Size = UDim2.new(1, -6, 1, -4),
-						Position = UDim2.fromOffset(3, 0),
-						BackgroundTransparency = 1,
-						Font = Theme.FontBold,
-						TextSize = 10,
-						TextColor3 = Theme.TextInactive,
-						Text = string.upper(wShort),
-						Visible = (not useGlyph) and (not useImg),
-						ZIndex = 6,
-					})
-
-					local activeLine = Utilities.Create("Frame", {
-						Parent = slotBtn,
-						AnchorPoint = Vector2.new(0.5, 1),
-						Position = UDim2.new(0.5, 0, 1, 0),
-						Size = UDim2.new(1, -12, 0, 2),
-						BackgroundColor3 = Theme.Accent,
-						BorderSizePixel = 0,
-						Visible = false,
-						ZIndex = 6,
-					})
-
-					local wCol1 = buildColumnScroll(
-						subPage,
-						Theme.OuterPadding,
-						Theme.Col1Width,
-						weaponTop,
-						Theme.OuterPadding
-					)
-					local wCol2 = buildColumnScroll(
-						subPage,
-						Theme.OuterPadding + Theme.Col1Width + Theme.ColumnGap,
-						Theme.Col2Width,
-						weaponTop,
-						Theme.OuterPadding
-					)
-					wCol1.Visible = false
-					wCol2.Visible = false
-
-					local slotObj = {}
-					slotObj.Name = wName
-					slotObj.Hovered = false
-
-					local function updateSlotVisual(active)
-						local col = active and Theme.TextActive or (slotObj.Hovered and Theme.Accent or Theme.TextInactive)
-						if glyphLabel then
-							Utilities.Tween(glyphLabel, 0.12, { TextColor3 = col })
-						end
-						Utilities.Tween(img, 0.12, { ImageColor3 = col })
-						Utilities.Tween(fallbackLabel, 0.12, { TextColor3 = col })
-						activeLine.Visible = active
-					end
-
-					function slotObj.SetActive(active)
-						wCol1.Visible = active
-						wCol2.Visible = active
-						updateSlotVisual(active)
-					end
-
-					function slotObj:AddGroupbox(gbOpts)
-						gbOpts = gbOpts or {}
-						local targetCol = gbOpts.Column == 2 and wCol2 or wCol1
-						return Widgets.BuildGroupbox(targetCol, gbOpts.Title or wName, gbOpts)
-					end
-
-					Utilities.Track(slotBtn.MouseEnter:Connect(function()
-						slotObj.Hovered = true
-						if weaponBarObj.ActiveSlot ~= slotObj then
-							updateSlotVisual(false)
-						end
-					end))
-
-					Utilities.Track(slotBtn.MouseLeave:Connect(function()
-						slotObj.Hovered = false
-						if weaponBarObj.ActiveSlot ~= slotObj then
-							updateSlotVisual(false)
-						end
-					end))
-
-					Utilities.Track(slotBtn.MouseButton1Click:Connect(function()
-						Widgets.ClosePopups()
-						weaponBarObj:SelectWeapon(slotObj)
-					end))
-
-					table.insert(weaponBarObj.Slots, slotObj)
-					weaponBarObj[wName] = slotObj
-				end
-
-				if #weaponBarObj.Slots > 0 then
-					weaponBarObj:SelectWeapon(weaponBarObj.Slots[1])
-				end
-
-				subObj.WeaponBar = weaponBarObj
-				return weaponBarObj
+				subObj.WeaponBar = attachWeaponBar(subPage, subColumns, weaponItems)
+				return subObj.WeaponBar
 			end
 
 			table.insert(tabObj.SubTabs, subObj)
