@@ -321,6 +321,51 @@ function Utilities.LoadWeaponFont()
 	return State.WeaponFont
 end
 
+function Utilities.LoadRemoteImage(source, cacheName)
+	if type(source) ~= "string" or source == "" or source == "rbxassetid://0" then
+		return nil
+	end
+	if string.sub(source, 1, 13) == "rbxassetid://" then
+		return source
+	end
+	local ok, assetUri = pcall(function()
+		local getAsset = getcustomasset or getsynasset
+		if not getAsset or not writefile then
+			return nil
+		end
+		local filePath = cacheName or "fatality_remote_image.png"
+		if not isfile or not isfile(filePath) then
+			local raw = game:HttpGet(source)
+			if type(raw) == "string" and #raw > 64 then
+				writefile(filePath, raw)
+			end
+		end
+		local uri = getAsset(filePath)
+		if type(uri) == "string" and uri ~= "" then
+			return uri
+		end
+		return nil
+	end)
+	if ok and assetUri then
+		return assetUri
+	end
+	return nil
+end
+
+function Utilities.ApplySubtleBottomGlow(frame)
+	frame.BackgroundColor3 = Theme.Accent
+	frame.BackgroundTransparency = 1
+	return Utilities.Create("UIGradient", {
+		Parent = frame,
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0.00, 1.00),
+			NumberSequenceKeypoint.new(0.35, 0.94),
+			NumberSequenceKeypoint.new(1.00, 0.72),
+		}),
+	})
+end
+
 function Utilities.IsInsideGui(guiObject, pos)
 	if not guiObject or not guiObject.Visible then
 		return false
@@ -681,9 +726,9 @@ function Widgets.CreateColorPickerPopup()
 
 	local rainbowHovered = false
 	local function updateRainbowVisual()
-		rainbowFill.Visible = rainbowEnabled or rainbowHovered
+		rainbowFill.Visible = rainbowEnabled
 		rainbowLabel.TextColor3 = (rainbowEnabled or rainbowHovered) and Theme.TextActive or Theme.TextRegular
-		rainbowStroke.Color = rainbowHovered and Theme.HoverBorder or Theme.RecessedBorder
+		rainbowStroke.Color = rainbowHovered and Theme.Accent or Theme.RecessedBorder
 	end
 
 	Utilities.Track(rainbowRow.MouseEnter:Connect(function()
@@ -1555,9 +1600,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local hovered = false
 		local function updateVisual()
-			fill.Visible = enabled or hovered
+			fill.Visible = enabled
 			local targetColor = enabled and Theme.TextActive or (hovered and Theme.TextActive or Theme.TextRegular)
-			local targetBorder = hovered and Theme.HoverBorder or Theme.RecessedBorder
+			local targetBorder = hovered and Theme.Accent or Theme.RecessedBorder
 			Utilities.Tween(label, 0.1, { TextColor3 = targetColor })
 			Utilities.Tween(boxStroke, 0.1, { Color = targetBorder })
 		end
@@ -1750,6 +1795,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local prefix = opts.Prefix or ""
 		local suffix = opts.Suffix or ""
 		local decimals = opts.Decimals
+		local zeroText = opts.ZeroText
+		local specialValues = opts.SpecialValues or opts.ValueText
 		local customFormat = opts.Format
 		local callback = opts.Callback
 		local flag = opts.Flag
@@ -1842,6 +1889,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local function formatValue(v)
 			if type(customFormat) == "function" then
 				return tostring(customFormat(v))
+			end
+			if type(specialValues) == "table" and specialValues[v] ~= nil then
+				return tostring(specialValues[v])
+			end
+			if zeroText ~= nil and v == 0 then
+				return tostring(zeroText)
 			end
 			local numStr
 			if decimals ~= nil then
@@ -3430,34 +3483,50 @@ function WindowModule.Create(opts)
 
 	local logoHolder = Utilities.Create("Frame", {
 		Parent = header,
-		Size = UDim2.fromOffset(148, Theme.HeaderHeight),
-		Position = UDim2.fromOffset(16, 0),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Size = UDim2.fromOffset(156, 40),
+		Position = UDim2.new(0, 14, 0.5, 0),
 		BackgroundTransparency = 1,
+		ClipsDescendants = true,
 		ZIndex = 4,
 	})
 
-	local function createLogoLayer(color, offsetX, z)
-		return Utilities.Create("TextLabel", {
+	local logoAsset = Utilities.LoadRemoteImage(opts.LogoImage, "fatality_catalyst_logo.png")
+	if logoAsset then
+		Utilities.Create("ImageLabel", {
 			Parent = logoHolder,
-			Size = UDim2.fromScale(1, 1),
-			Position = UDim2.fromOffset(offsetX, 0),
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(172, 172),
 			BackgroundTransparency = 1,
-			Font = Theme.FontBold,
-			TextSize = Theme.LogoTextSize,
-			TextColor3 = color,
-			Text = titleText,
-			TextXAlignment = Enum.TextXAlignment.Left,
-			ZIndex = z,
+			Image = logoAsset,
+			ScaleType = Enum.ScaleType.Fit,
+			ZIndex = 6,
 		})
+	else
+		local function createLogoLayer(color, offsetX, z)
+			return Utilities.Create("TextLabel", {
+				Parent = logoHolder,
+				Size = UDim2.fromScale(1, 1),
+				Position = UDim2.fromOffset(offsetX, 0),
+				BackgroundTransparency = 1,
+				Font = Theme.FontBold,
+				TextSize = Theme.LogoTextSize,
+				TextColor3 = color,
+				Text = titleText,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				ZIndex = z,
+			})
+		end
+		createLogoLayer(Theme.GlitchCyan, -2, 4)
+		createLogoLayer(Theme.Accent, 2, 5)
+		createLogoLayer(Theme.TextActive, 0, 6)
 	end
-	createLogoLayer(Theme.GlitchCyan, -2, 4)
-	createLogoLayer(Theme.Accent, 2, 5)
-	createLogoLayer(Theme.TextActive, 0, 6)
 
 	local tabContainer = Utilities.Create("Frame", {
 		Parent = header,
-		Size = UDim2.new(1, -184, 1, 0),
-		Position = UDim2.fromOffset(172, 0),
+		Size = UDim2.new(1, -188, 1, 0),
+		Position = UDim2.fromOffset(178, 0),
 		BackgroundTransparency = 1,
 		ZIndex = 4,
 	})
@@ -3804,6 +3873,15 @@ function WindowModule.Create(opts)
 			ZIndex = 5,
 		})
 
+		local tabBg = Utilities.Create("Frame", {
+			Parent = tabBtn,
+			Size = UDim2.new(1, 10, 1, 0),
+			Position = UDim2.fromOffset(-5, 0),
+			BorderSizePixel = 0,
+			ZIndex = 4,
+		})
+		Utilities.ApplySubtleBottomGlow(tabBg)
+
 		local iconLabel = nil
 		if hasIconSlot then
 			iconLabel = Utilities.Create("ImageLabel", {
@@ -3893,10 +3971,12 @@ function WindowModule.Create(opts)
 
 		local function updateTabAppearance(active)
 			local targetColor = active and Theme.TextActive or (tabObj.Hovered and Theme.Accent or Theme.TextInactive)
+			local bgTrans = tabObj.Hovered and 0.25 or 1
 			Utilities.Tween(textLabel, 0.14, { TextColor3 = targetColor })
 			if iconLabel then
 				Utilities.Tween(iconLabel, 0.14, { ImageColor3 = targetColor })
 			end
+			Utilities.Tween(tabBg, 0.14, { BackgroundTransparency = bgTrans })
 			underline.Visible = active
 		end
 
@@ -3907,16 +3987,12 @@ function WindowModule.Create(opts)
 
 		Utilities.Track(tabBtn.MouseEnter:Connect(function()
 			tabObj.Hovered = true
-			if windowObj.ActiveTab ~= tabObj then
-				updateTabAppearance(false)
-			end
+			updateTabAppearance(windowObj.ActiveTab == tabObj)
 		end))
 
 		Utilities.Track(tabBtn.MouseLeave:Connect(function()
 			tabObj.Hovered = false
-			if windowObj.ActiveTab ~= tabObj then
-				updateTabAppearance(false)
-			end
+			updateTabAppearance(windowObj.ActiveTab == tabObj)
 		end))
 
 		Utilities.Track(tabBtn.MouseButton1Click:Connect(function()
@@ -3982,19 +4058,10 @@ function WindowModule.Create(opts)
 				local slotBg = Utilities.Create("Frame", {
 					Parent = slotBtn,
 					Size = UDim2.fromScale(1, 1),
-					BackgroundColor3 = Color3.new(1, 1, 1),
-					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
 					ZIndex = 4,
 				})
-				Utilities.Create("UIGradient", {
-					Parent = slotBg,
-					Rotation = 90,
-					Color = ColorSequence.new({
-						ColorSequenceKeypoint.new(0, Color3.fromHex("3A2050")),
-						ColorSequenceKeypoint.new(1, Color3.fromHex("21193F")),
-					}),
-				})
+				Utilities.ApplySubtleBottomGlow(slotBg)
 
 				local glyphLabel = nil
 				if useGlyph then
@@ -4071,7 +4138,7 @@ function WindowModule.Create(opts)
 
 				local function updateSlotVisual(active)
 					local col = active and Theme.TextActive or (slotObj.Hovered and Color3.fromHex("D4CEF0") or Theme.TextInactive)
-					local bgTrans = active and 0.15 or (slotObj.Hovered and 0.45 or 1)
+					local bgTrans = slotObj.Hovered and 0.25 or 1
 					if glyphLabel then
 						Utilities.Tween(glyphLabel, 0.12, { TextColor3 = col })
 					end
@@ -4095,16 +4162,12 @@ function WindowModule.Create(opts)
 
 				Utilities.Track(slotBtn.MouseEnter:Connect(function()
 					slotObj.Hovered = true
-					if weaponBarObj.ActiveSlot ~= slotObj then
-						updateSlotVisual(false)
-					end
+					updateSlotVisual(weaponBarObj.ActiveSlot == slotObj)
 				end))
 
 				Utilities.Track(slotBtn.MouseLeave:Connect(function()
 					slotObj.Hovered = false
-					if weaponBarObj.ActiveSlot ~= slotObj then
-						updateSlotVisual(false)
-					end
+					updateSlotVisual(weaponBarObj.ActiveSlot == slotObj)
 				end))
 
 				Utilities.Track(slotBtn.MouseButton1Click:Connect(function()
