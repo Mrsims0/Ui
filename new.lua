@@ -56,6 +56,8 @@ local State = {
 	ActiveKeybindMenu = nil,
 	KeybindMenuPopup = nil,
 	Keybinds = {},
+	Swatches = {},
+	ColorClipboard = nil,
 	ListeningKeybind = nil,
 	ActiveSlider = nil,
 	ActivePickerDrag = nil,
@@ -463,8 +465,7 @@ end
 function Widgets.CreateColorPickerPopup()
 	local popup = Utilities.Create("Frame", {
 		Parent = State.OverlayLayer,
-		Name = "ColorPickerPopup",
-		Size = UDim2.fromOffset(216, 232),
+		Size = UDim2.fromOffset(216, 276),
 		BackgroundColor3 = Theme.GroupboxBg,
 		BorderSizePixel = 0,
 		Visible = false,
@@ -486,7 +487,7 @@ function Widgets.CreateColorPickerPopup()
 		Parent = popup,
 		Text = "",
 		AutoButtonColor = false,
-		Size = UDim2.fromOffset(170, 152),
+		Size = UDim2.fromOffset(196, 170),
 		Position = UDim2.fromOffset(10, 10),
 		BackgroundColor3 = Color3.fromHSV(0, 1, 1),
 		BorderSizePixel = 0,
@@ -530,28 +531,20 @@ function Widgets.CreateColorPickerPopup()
 	local svCursor = Utilities.Create("Frame", {
 		Parent = svBox,
 		AnchorPoint = Vector2.new(0.5, 0.5),
-		Size = UDim2.fromOffset(8, 8),
+		Size = UDim2.fromOffset(6, 6),
 		Position = UDim2.fromScale(1, 0),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 125,
 	})
-	Utilities.Create("UICorner", {
-		Parent = svCursor,
-		CornerRadius = UDim.new(1, 0),
-	})
-	Utilities.Create("UIStroke", {
-		Parent = svCursor,
-		Color = Theme.TextActive,
-		Thickness = 1.5,
-	})
+	Utilities.ApplyBorder(svCursor, Theme.TextActive, 1)
 
 	local hueBar = Utilities.Create("TextButton", {
 		Parent = popup,
 		Text = "",
 		AutoButtonColor = false,
-		Size = UDim2.fromOffset(18, 152),
-		Position = UDim2.fromOffset(188, 10),
+		Size = UDim2.fromOffset(196, 12),
+		Position = UDim2.fromOffset(10, 188),
 		BackgroundColor3 = Color3.new(1, 1, 1),
 		BorderSizePixel = 0,
 		ZIndex = 121,
@@ -559,7 +552,7 @@ function Widgets.CreateColorPickerPopup()
 	Utilities.ApplyBorder(hueBar, Theme.RecessedBorder, 1)
 	Utilities.Create("UIGradient", {
 		Parent = hueBar,
-		Rotation = 90,
+		Rotation = 0,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
 			ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
@@ -573,10 +566,10 @@ function Widgets.CreateColorPickerPopup()
 
 	local hueCursor = Utilities.Create("Frame", {
 		Parent = hueBar,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Size = UDim2.new(1, 4, 0, 3),
-		Position = UDim2.new(0, -2, 0, 0),
-		BackgroundColor3 = Theme.TextActive,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(4, 16),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		BackgroundColor3 = Theme.AccentTop,
 		BorderSizePixel = 0,
 		ZIndex = 125,
 	})
@@ -586,13 +579,36 @@ function Widgets.CreateColorPickerPopup()
 		Parent = popup,
 		Text = "",
 		AutoButtonColor = false,
-		Size = UDim2.fromOffset(196, 14),
-		Position = UDim2.fromOffset(10, 172),
+		Size = UDim2.fromOffset(196, 12),
+		Position = UDim2.fromOffset(10, 208),
 		BackgroundColor3 = Theme.RecessedBg,
 		BorderSizePixel = 0,
 		ZIndex = 121,
 	})
 	Utilities.ApplyBorder(alphaBar, Theme.RecessedBorder, 1)
+
+	local checkerContainer = Utilities.Create("Frame", {
+		Parent = alphaBar,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.fromRGB(52, 46, 92),
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 121,
+	})
+	for cx = 0, 32 do
+		for cy = 0, 1 do
+			if (cx + cy) % 2 == 0 then
+				Utilities.Create("Frame", {
+					Parent = checkerContainer,
+					Position = UDim2.fromOffset(cx * 6, cy * 6),
+					Size = UDim2.fromOffset(6, 6),
+					BackgroundColor3 = Color3.fromRGB(28, 23, 54),
+					BorderSizePixel = 0,
+					ZIndex = 121,
+				})
+			end
+		end
+	end
 
 	local alphaFill = Utilities.Create("Frame", {
 		Parent = alphaBar,
@@ -612,73 +628,151 @@ function Widgets.CreateColorPickerPopup()
 
 	local alphaCursor = Utilities.Create("Frame", {
 		Parent = alphaBar,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Size = UDim2.new(0, 3, 1, 4),
-		Position = UDim2.new(1, 0, 0, -2),
-		BackgroundColor3 = Theme.TextActive,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = UDim2.fromOffset(4, 16),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		BackgroundColor3 = Theme.AccentTop,
 		BorderSizePixel = 0,
 		ZIndex = 125,
 	})
 	Utilities.ApplyBorder(alphaCursor, Theme.WindowBase, 1)
 
-	local previewBox = Utilities.Create("Frame", {
+	local rainbowEnabled = false
+	local rainbowRow = Utilities.Create("TextButton", {
 		Parent = popup,
-		Size = UDim2.fromOffset(42, 22),
-		Position = UDim2.fromOffset(10, 196),
-		BackgroundColor3 = Theme.Accent,
+		Text = "",
+		AutoButtonColor = false,
+		Position = UDim2.fromOffset(10, 227),
+		Size = UDim2.fromOffset(196, 16),
+		BackgroundTransparency = 1,
+		ZIndex = 121,
+	})
+	local rainbowBox = Utilities.Create("Frame", {
+		Parent = rainbowRow,
+		Position = UDim2.fromOffset(0, 2),
+		Size = UDim2.fromOffset(12, 12),
+		BackgroundColor3 = Theme.RecessedBg,
 		BorderSizePixel = 0,
 		ZIndex = 121,
 	})
-	Utilities.ApplyBorder(previewBox, Theme.RecessedBorder, 1)
+	local rainbowStroke = Utilities.ApplyBorder(rainbowBox, Theme.RecessedBorder, 1)
+	local rainbowFill = Utilities.Create("Frame", {
+		Parent = rainbowBox,
+		Position = UDim2.fromOffset(1, 1),
+		Size = UDim2.new(1, -2, 1, -2),
+		BorderSizePixel = 0,
+		Visible = false,
+		ZIndex = 122,
+	})
+	Utilities.ApplyPinkGradient(rainbowFill, true)
+	local rainbowLabel = Utilities.Create("TextLabel", {
+		Parent = rainbowRow,
+		Position = UDim2.fromOffset(19, 0),
+		Size = UDim2.new(1, -19, 1, 0),
+		BackgroundTransparency = 1,
+		Font = Theme.FontRegular,
+		TextSize = 12,
+		TextColor3 = Theme.TextRegular,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Rainbow",
+		ZIndex = 121,
+	})
+
+	local rainbowHovered = false
+	local function updateRainbowVisual()
+		rainbowFill.Visible = rainbowEnabled or rainbowHovered
+		rainbowLabel.TextColor3 = (rainbowEnabled or rainbowHovered) and Theme.TextActive or Theme.TextRegular
+		rainbowStroke.Color = rainbowHovered and Theme.Accent or Theme.RecessedBorder
+	end
+
+	Utilities.Track(rainbowRow.MouseEnter:Connect(function()
+		rainbowHovered = true
+		updateRainbowVisual()
+	end))
+
+	Utilities.Track(rainbowRow.MouseLeave:Connect(function()
+		rainbowHovered = false
+		updateRainbowVisual()
+	end))
+
+	local function createPickerAction(xPos, btnText, onClick)
+		local actBtn = Utilities.Create("TextButton", {
+			Parent = popup,
+			Position = UDim2.fromOffset(xPos, 248),
+			Size = UDim2.fromOffset(56, 20),
+			BackgroundColor3 = Theme.RecessedBg,
+			BorderSizePixel = 0,
+			AutoButtonColor = false,
+			Text = "",
+			ZIndex = 121,
+		})
+		local actStroke = Utilities.ApplyBorder(actBtn, Theme.RecessedBorder, 1)
+		local actFill = Utilities.Create("Frame", {
+			Parent = actBtn,
+			Position = UDim2.fromOffset(1, 1),
+			Size = UDim2.new(1, -2, 1, -2),
+			BorderSizePixel = 0,
+			ZIndex = 122,
+		})
+		local grad = Utilities.ApplyPinkGradient(actFill, true)
+		Utilities.Create("TextLabel", {
+			Parent = actBtn,
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			Font = Theme.FontSemibold,
+			TextSize = 11,
+			TextColor3 = Theme.TextActive,
+			Text = btnText,
+			ZIndex = 124,
+		})
+		Utilities.Track(actBtn.MouseEnter:Connect(function()
+			Utilities.Tween(actStroke, 0.1, { Color = Theme.RecessedBorderHover })
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentHighlight),
+				ColorSequenceKeypoint.new(1, Theme.Accent),
+			})
+		end))
+		Utilities.Track(actBtn.MouseLeave:Connect(function()
+			Utilities.Tween(actStroke, 0.1, { Color = Theme.RecessedBorder })
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentTop),
+				ColorSequenceKeypoint.new(1, Theme.AccentBottom),
+			})
+		end))
+		Utilities.Track(actBtn.MouseButton1Click:Connect(onClick))
+	end
 
 	local hexInput = Utilities.Create("TextBox", {
 		Parent = popup,
-		Size = UDim2.fromOffset(92, 22),
-		Position = UDim2.fromOffset(60, 196),
-		BackgroundColor3 = Theme.RecessedBg,
-		BorderSizePixel = 0,
-		Font = Theme.FontSemibold,
-		TextSize = 11,
-		TextColor3 = Theme.TextActive,
-		Text = "#EB055A",
-		ClearTextOnFocus = false,
-		ZIndex = 121,
-	})
-	Utilities.ApplyBorder(hexInput, Theme.RecessedBorder, 1)
-
-	local alphaLabel = Utilities.Create("TextLabel", {
-		Parent = popup,
-		Size = UDim2.fromOffset(46, 22),
-		Position = UDim2.fromOffset(160, 196),
-		BackgroundColor3 = Theme.RecessedBg,
+		Size = UDim2.fromOffset(76, 20),
+		Position = UDim2.fromOffset(130, 248),
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Font = Theme.FontSemibold,
 		TextSize = 11,
 		TextColor3 = Theme.TextRegular,
-		Text = "100%",
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "#EB055A",
+		ClearTextOnFocus = false,
 		ZIndex = 121,
 	})
-	Utilities.ApplyBorder(alphaLabel, Theme.RecessedBorder, 1)
 
 	local currentH, currentS, currentV = 0.94, 0.97, 0.92
 	local currentAlpha = 1
 	local currentOwner = nil
 
-	local function refreshVisuals(skipHexUpdate)
+	local function refreshVisuals(skipHexUpdate, skipOwnerPush)
 		local col = Color3.fromHSV(currentH, currentS, currentV)
 		svBox.BackgroundColor3 = Color3.fromHSV(currentH, 1, 1)
 		svCursor.Position = UDim2.fromScale(currentS, 1 - currentV)
-		hueCursor.Position = UDim2.new(0, -2, currentH, 0)
-		alphaCursor.Position = UDim2.new(currentAlpha, 0, 0, -2)
+		hueCursor.Position = UDim2.new(currentH, 0, 0.5, 0)
+		alphaCursor.Position = UDim2.new(currentAlpha, 0, 0.5, 0)
 		alphaGrad.Color = ColorSequence.new(col, col)
-		previewBox.BackgroundColor3 = col
-		previewBox.BackgroundTransparency = 1 - currentAlpha
 		if not skipHexUpdate then
 			hexInput.Text = Utilities.ColorToHex(col)
 		end
-		alphaLabel.Text = tostring(math.round(currentAlpha * 100)) .. "%"
-		if currentOwner then
-			currentOwner.ApplyFromPicker(col, currentAlpha)
+		if not skipOwnerPush and currentOwner then
+			currentOwner.ApplyFromPicker(col, currentAlpha, rainbowEnabled)
 		end
 	end
 
@@ -688,15 +782,15 @@ function Widgets.CreateColorPickerPopup()
 			local relY = math.clamp((inputPos.Y - svBox.AbsolutePosition.Y) / math.max(svBox.AbsoluteSize.Y, 1), 0, 1)
 			currentS = relX
 			currentV = 1 - relY
-			refreshVisuals(false)
+			refreshVisuals(false, false)
 		elseif mode == "Hue" then
-			local relY = math.clamp((inputPos.Y - hueBar.AbsolutePosition.Y) / math.max(hueBar.AbsoluteSize.Y, 1), 0, 1)
-			currentH = relY
-			refreshVisuals(false)
+			local relX = math.clamp((inputPos.X - hueBar.AbsolutePosition.X) / math.max(hueBar.AbsoluteSize.X, 1), 0, 1)
+			currentH = relX
+			refreshVisuals(false, false)
 		elseif mode == "Alpha" then
 			local relX = math.clamp((inputPos.X - alphaBar.AbsolutePosition.X) / math.max(alphaBar.AbsoluteSize.X, 1), 0, 1)
 			currentAlpha = relX
-			refreshVisuals(false)
+			refreshVisuals(false, false)
 		end
 	end
 
@@ -721,11 +815,41 @@ function Widgets.CreateColorPickerPopup()
 		end
 	end))
 
+	Utilities.Track(rainbowRow.MouseButton1Click:Connect(function()
+		rainbowEnabled = not rainbowEnabled
+		updateRainbowVisual()
+		refreshVisuals(false, false)
+	end))
+
+	createPickerAction(10, "Copy", function()
+		local col = Color3.fromHSV(currentH, currentS, currentV)
+		State.ColorClipboard = {
+			Color = col,
+			Alpha = currentAlpha,
+			Rainbow = rainbowEnabled,
+		}
+		pcall(function()
+			if setclipboard then
+				setclipboard(Utilities.ColorToHex(col))
+			end
+		end)
+	end)
+
+	createPickerAction(70, "Paste", function()
+		if State.ColorClipboard then
+			currentH, currentS, currentV = State.ColorClipboard.Color:ToHSV()
+			currentAlpha = State.ColorClipboard.Alpha or 1
+			rainbowEnabled = State.ColorClipboard.Rainbow == true
+			updateRainbowVisual()
+			refreshVisuals(false, false)
+		end
+	end)
+
 	Utilities.Track(hexInput.FocusLost:Connect(function()
 		local parsed = Utilities.HexToColor(hexInput.Text)
 		if parsed then
 			currentH, currentS, currentV = parsed:ToHSV()
-			refreshVisuals(false)
+			refreshVisuals(false, false)
 		else
 			hexInput.Text = Utilities.ColorToHex(Color3.fromHSV(currentH, currentS, currentV))
 		end
@@ -744,10 +868,21 @@ function Widgets.CreateColorPickerPopup()
 		end
 	end
 
-	function controller.Open(owner, anchorObj, color, alpha)
+	function controller.SyncRainbow(owner, col)
+		if popup.Visible and currentOwner == owner then
+			currentH, currentS, currentV = col:ToHSV()
+			refreshVisuals(false, true)
+		end
+	end
+
+	function controller.Open(owner, anchorObj, color, alpha, isRainbow)
 		if State.ActiveDropdown then
 			State.ActiveDropdown.Close()
 			State.ActiveDropdown = nil
+		end
+		if State.ActiveKeybindMenu then
+			State.ActiveKeybindMenu.Close()
+			State.ActiveKeybindMenu = nil
 		end
 		if currentOwner == owner and popup.Visible then
 			controller.Close()
@@ -757,6 +892,8 @@ function Widgets.CreateColorPickerPopup()
 		currentOwner = owner
 		currentH, currentS, currentV = color:ToHSV()
 		currentAlpha = alpha or 1
+		rainbowEnabled = isRainbow == true
+		updateRainbowVisual()
 
 		local guiSize = State.OverlayLayer.AbsoluteSize
 		local overlayPos = State.OverlayLayer.AbsolutePosition
@@ -772,7 +909,7 @@ function Widgets.CreateColorPickerPopup()
 		popup.Position = UDim2.fromOffset(targetX, targetY)
 		popup.Visible = true
 		shadow.Visible = true
-		refreshVisuals(false)
+		refreshVisuals(false, false)
 		State.ActiveColorPicker = controller
 	end
 
@@ -788,55 +925,79 @@ end
 function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback, zBase)
 	local currentColor = defaultColor or Theme.Accent
 	local currentAlpha = defaultAlpha or 1
+	local rainbowActive = false
+	local rainbowH, rainbowS, rainbowV = currentColor:ToHSV()
 
 	local swatch = Utilities.Create("TextButton", {
 		Parent = parent,
 		Text = "",
 		AutoButtonColor = false,
-		Size = UDim2.fromOffset(22, 11),
-		BackgroundColor3 = currentColor,
+		Size = UDim2.fromOffset(32, 13),
+		BackgroundColor3 = Color3.fromRGB(48, 42, 84),
 		BorderSizePixel = 0,
+		ClipsDescendants = true,
 		ZIndex = zBase or 4,
 	})
-	Utilities.ApplyBorder(swatch, Theme.RecessedBorder, 1)
+	local swatchStroke = Utilities.ApplyBorder(swatch, Theme.RecessedBorder, 1)
 
-	Utilities.Create("Frame", {
+	for cx = 0, 7 do
+		for cy = 0, 2 do
+			if (cx + cy) % 2 == 0 then
+				Utilities.Create("Frame", {
+					Parent = swatch,
+					Position = UDim2.fromOffset(cx * 4, cy * 4),
+					Size = UDim2.fromOffset(4, 4),
+					BackgroundColor3 = Color3.fromRGB(26, 21, 52),
+					BorderSizePixel = 0,
+					ZIndex = zBase or 4,
+				})
+			end
+		end
+	end
+
+	local colorFill = Utilities.Create("Frame", {
 		Parent = swatch,
-		Size = UDim2.new(1, 0, 0, 1),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = 0.65,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = currentColor,
+		BackgroundTransparency = 1 - currentAlpha,
 		BorderSizePixel = 0,
 		ZIndex = (zBase or 4) + 1,
 	})
 
 	Utilities.Create("UIGradient", {
-		Parent = swatch,
+		Parent = colorFill,
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(185, 185, 185)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(175, 175, 175)),
 		}),
 	})
 
 	local obj = {}
 	obj.Button = swatch
 
-	function obj.ApplyFromPicker(col, alpha)
+	function obj.ApplyFromPicker(col, alpha, isRainbow)
 		currentColor = col
 		currentAlpha = alpha or 1
-		swatch.BackgroundColor3 = col
-		swatch.BackgroundTransparency = math.clamp((1 - currentAlpha) * 0.65, 0, 0.85)
+		rainbowActive = isRainbow == true
+		rainbowH, rainbowS, rainbowV = currentColor:ToHSV()
+		colorFill.BackgroundColor3 = currentColor
+		colorFill.BackgroundTransparency = 1 - currentAlpha
 		if callback then
 			callback(currentColor, currentAlpha)
 		end
 	end
 
-	function obj.Set(col, alpha)
+	function obj.Set(col, alpha, isRainbow)
 		if typeof(col) == "Color3" then
 			currentColor = col
 			currentAlpha = alpha or currentAlpha
-			swatch.BackgroundColor3 = currentColor
-			swatch.BackgroundTransparency = math.clamp((1 - currentAlpha) * 0.65, 0, 0.85)
+			if isRainbow ~= nil then
+				rainbowActive = isRainbow == true
+			end
+			rainbowH, rainbowS, rainbowV = currentColor:ToHSV()
+			colorFill.BackgroundColor3 = currentColor
+			colorFill.BackgroundTransparency = 1 - currentAlpha
 			if callback then
 				callback(currentColor, currentAlpha)
 			end
@@ -847,9 +1008,38 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 		return currentColor, currentAlpha
 	end
 
+	function obj.GetRainbow()
+		return rainbowActive
+	end
+
+	function obj.StepRainbow(dt)
+		if not rainbowActive then
+			return
+		end
+		rainbowH = (rainbowH + dt * 0.25) % 1
+		currentColor = Color3.fromHSV(rainbowH, math.max(rainbowS, 0.75), math.max(rainbowV, 0.85))
+		colorFill.BackgroundColor3 = currentColor
+		if State.ColorPickerPopup then
+			State.ColorPickerPopup.SyncRainbow(obj, currentColor)
+		end
+		if callback then
+			callback(currentColor, currentAlpha)
+		end
+	end
+
+	table.insert(State.Swatches, obj)
+
+	Utilities.Track(swatch.MouseEnter:Connect(function()
+		Utilities.Tween(swatchStroke, 0.1, { Color = Theme.RecessedBorderHover })
+	end))
+
+	Utilities.Track(swatch.MouseLeave:Connect(function()
+		Utilities.Tween(swatchStroke, 0.1, { Color = Theme.RecessedBorder })
+	end))
+
 	Utilities.Track(swatch.MouseButton1Click:Connect(function()
 		if State.ColorPickerPopup then
-			State.ColorPickerPopup.Open(obj, swatch, currentColor, currentAlpha)
+			State.ColorPickerPopup.Open(obj, swatch, currentColor, currentAlpha, rainbowActive)
 		end
 	end))
 
@@ -863,12 +1053,16 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 	local held = false
 	local toggled = false
 	local suppressRightMenu = false
+	local badgeHovered = false
+
+	local normalBg = Color3.fromHex("1A1536")
+	local hoverBg = Color3.fromHex("0C091C")
 
 	local badge = Utilities.Create("TextButton", {
 		Parent = parent,
 		AutoButtonColor = false,
-		Size = UDim2.fromOffset(28, 13),
-		BackgroundColor3 = Theme.RecessedBg,
+		Size = UDim2.fromOffset(34, 14),
+		BackgroundColor3 = normalBg,
 		BorderSizePixel = 0,
 		Font = Theme.FontSemibold,
 		TextSize = 10,
@@ -890,21 +1084,36 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 		end
 		badge.Text = display
 		if display == "" then
-			badge.Size = UDim2.fromOffset(28, 13)
+			badge.Size = UDim2.fromOffset(34, 14)
 		else
 			local bounds = Services.TextService:GetTextSize(display, 10, Theme.FontSemibold, Vector2.new(200, 20))
-			badge.Size = UDim2.fromOffset(math.max(28, bounds.X + 10), 13)
+			badge.Size = UDim2.fromOffset(math.max(34, bounds.X + 12), 14)
 		end
 	end
 	resizeBadge()
+
+	local function updateBadgeAppearance()
+		if listening then
+			badge.TextColor3 = Theme.Accent
+			badge.BackgroundColor3 = hoverBg
+			stroke.Color = Theme.Accent
+		elseif badgeHovered then
+			badge.TextColor3 = Theme.TextActive
+			Utilities.Tween(badge, 0.1, { BackgroundColor3 = hoverBg })
+			Utilities.Tween(stroke, 0.1, { Color = Theme.RecessedBorderHover })
+		else
+			badge.TextColor3 = Theme.TextActive
+			Utilities.Tween(badge, 0.1, { BackgroundColor3 = normalBg })
+			Utilities.Tween(stroke, 0.1, { Color = Theme.RecessedBorder })
+		end
+	end
 
 	local obj = {}
 	obj.Button = badge
 
 	function obj.SetListening(flag)
 		listening = flag
-		badge.TextColor3 = listening and Theme.Accent or Theme.TextActive
-		stroke.Color = listening and Theme.Accent or Theme.RecessedBorder
+		updateBadgeAppearance()
 		resizeBadge()
 	end
 
@@ -1012,6 +1221,16 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 	end
 
 	table.insert(State.Keybinds, obj)
+
+	Utilities.Track(badge.MouseEnter:Connect(function()
+		badgeHovered = true
+		updateBadgeAppearance()
+	end))
+
+	Utilities.Track(badge.MouseLeave:Connect(function()
+		badgeHovered = false
+		updateBadgeAppearance()
+	end))
 
 	Utilities.Track(badge.MouseButton1Click:Connect(function()
 		if State.ActiveKeybindMenu then
@@ -1329,6 +1548,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		Utilities.Track(rightTray:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 			local padRight = rightTray.AbsoluteSize.X > 0 and (rightTray.AbsoluteSize.X + 24) or 20
 			label.Size = UDim2.new(1, -padRight, 1, 0)
+			local clickTrim = rightTray.AbsoluteSize.X > 0 and (rightTray.AbsoluteSize.X + 4) or 0
+			clickArea.Size = UDim2.new(1, -clickTrim, 1, 0)
 		end))
 
 		local hovered = false
@@ -1432,9 +1653,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		function toggle:AddColorPicker(cpOpts)
 			cpOpts = cpOpts or {}
-			if #toggle.ColorPickers >= 2 then
-				return toggle.ColorPickers[2]
-			end
 			local cp = Widgets.CreateColorSwatch(
 				rightTray,
 				cpOpts.Default or Theme.Accent,
@@ -1448,13 +1666,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					Type = "Color",
 					Get = function()
 						local c, a = cp.Get()
-						return { Hex = Utilities.ColorToHex(c), Alpha = a }
+						return { Hex = Utilities.ColorToHex(c), Alpha = a, Rainbow = cp.GetRainbow() }
 					end,
 					Set = function(data)
 						if type(data) == "table" and data.Hex then
 							local col = Utilities.HexToColor(data.Hex)
 							if col then
-								cp.Set(col, data.Alpha or 1)
+								cp.Set(col, data.Alpha or 1, data.Rainbow)
 							end
 						elseif typeof(data) == "Color3" then
 							cp.Set(data, 1)
@@ -2193,13 +2411,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				Type = "Color",
 				Get = function()
 					local c, a = swatch.Get()
-					return { Hex = Utilities.ColorToHex(c), Alpha = a }
+					return { Hex = Utilities.ColorToHex(c), Alpha = a, Rainbow = swatch.GetRainbow() }
 				end,
 				Set = function(data)
 					if type(data) == "table" and data.Hex then
 						local col = Utilities.HexToColor(data.Hex)
 						if col then
-							swatch.Set(col, data.Alpha or 1)
+							swatch.Set(col, data.Alpha or 1, data.Rainbow)
 						end
 					elseif typeof(data) == "Color3" then
 						swatch.Set(data, 1)
@@ -3953,6 +4171,7 @@ function WindowModule.Create(opts)
 		table.clear(State.Connections)
 		table.clear(State.Flags)
 		table.clear(State.Keybinds)
+		table.clear(State.Swatches)
 		if screenGui then
 			screenGui:Destroy()
 		end
@@ -4067,6 +4286,9 @@ function WindowModule.Create(opts)
 	Utilities.Track(Services.RunService.RenderStepped:Connect(function(dt)
 		if borderFrame.Visible then
 			borderGradient.Rotation = (borderGradient.Rotation + dt * 55) % 360
+		end
+		for _, sw in ipairs(State.Swatches) do
+			sw.StepRainbow(dt)
 		end
 	end))
 
