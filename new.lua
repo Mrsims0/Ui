@@ -627,7 +627,7 @@ function Widgets.CreateKeybindMenuPopup()
 		end))
 	end
 
-	function controller.Open(owner, anchorObj, activeMode)
+	function controller.Open(owner, anchorObj, activeMode, holdOnly)
 		if State.ActiveDropdown then
 			State.ActiveDropdown.Close()
 			State.ActiveDropdown = nil
@@ -642,14 +642,22 @@ function Widgets.CreateKeybindMenuPopup()
 			return
 		end
 		currentOwner = owner
-		refreshModes(activeMode or "TOGGLE")
+		local visCount = 0
+		for modeName, btn in pairs(modeButtons) do
+			local allow = (not holdOnly) or (modeName == "HOLD")
+			btn.Visible = allow
+			if allow then
+				visCount = visCount + 1
+			end
+		end
+		refreshModes(holdOnly and "HOLD" or (activeMode or "TOGGLE"))
 
 		local overlayPos = State.OverlayLayer.AbsolutePosition
 		local aPos = anchorObj.AbsolutePosition
 		local aSize = anchorObj.AbsoluteSize
 		local popX = aPos.X - overlayPos.X
 		local popY = (aPos.Y - overlayPos.Y) + aSize.Y + 2
-		local targetH = #modes * 20
+		local targetH = math.max(20, visCount * 20)
 
 		popup.Position = UDim2.fromOffset(popX, popY)
 		popup.Size = UDim2.fromOffset(92, targetH)
@@ -1414,9 +1422,9 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 	return obj
 end
 
-function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, defaultMode, stateCallback)
+function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, defaultMode, stateCallback, holdOnly)
 	local currentKey = defaultKey
-	local currentMode = string.upper(tostring(defaultMode or "TOGGLE"))
+	local currentMode = holdOnly and "HOLD" or string.upper(tostring(defaultMode or "TOGGLE"))
 	local listening = false
 	local held = false
 	local toggled = false
@@ -1546,7 +1554,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 			currentKey = keyInput
 		end
 		if modeInput then
-			currentMode = string.upper(tostring(modeInput))
+			currentMode = holdOnly and "HOLD" or string.upper(tostring(modeInput))
 		end
 		obj.SetListening(false)
 		if callback then
@@ -1564,7 +1572,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 	end
 
 	function obj.SetMode(mode)
-		currentMode = string.upper(tostring(mode or "TOGGLE"))
+		currentMode = holdOnly and "HOLD" or string.upper(tostring(mode or "TOGGLE"))
 		if currentMode == "FORCE OFF" then
 			toggled = false
 			held = false
@@ -1654,7 +1662,7 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 			State.ListeningKeybind = nil
 		end
 		if State.KeybindMenuPopup then
-			State.KeybindMenuPopup.Open(obj, badge, currentMode)
+			State.KeybindMenuPopup.Open(obj, badge, currentMode, holdOnly)
 		end
 	end))
 
@@ -2103,7 +2111,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				kbOpts.Callback,
 				5,
 				kbOpts.Mode,
-				kbOpts.StateCallback
+				kbOpts.StateCallback,
+				kbOpts.HoldOnly
 			)
 			toggle.Keybind = kb
 			if kbOpts.Flag then
@@ -2979,7 +2988,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			end
 		end)
 
-		local kb = Widgets.CreateKeybindBadge(row, opts.Default, opts.Callback, 5, opts.Mode)
+		local kb = Widgets.CreateKeybindBadge(row, opts.Default, opts.Callback, 5, opts.Mode, opts.StateCallback, opts.HoldOnly)
 		kb.Button.AnchorPoint = Vector2.new(1, 0.5)
 		kb.Button.Position = UDim2.new(1, 0, 0.5, 0)
 
