@@ -4034,13 +4034,44 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				return nil
 			end
 
+			local weaponTokens = {
+				"weapon", "equipped", "viewmodel", "gunvisual", "muzzle", "silencer", "suppressor", "magazine",
+				"ak47", "m4a4", "m4a1", "awp", "ssg08", "scout", "scar20", "g3sg1", "deagle", "glock",
+				"usp", "p250", "tec9", "cz75", "revolver", "r8", "beretta", "fiveseven", "p2000", "p90",
+				"mp5", "mp7", "mp9", "mac10", "ump45", "famas", "galil", "aug", "sg553", "nova",
+				"xm1014", "mag7", "sawedoff", "m249", "negev", "knife", "karambit", "bayonet", "butterfly",
+				"falchion", "huntsman", "stiletto", "grenade", "flashbang", "molotov", "decoy", "c4", "defusekit",
+			}
+			local weaponExact = {
+				gut = true, bomb = true, gun = true, primary = true, secondary = true, melee = true,
+			}
+			local function isWeaponLikeName(nameStr)
+				local ln = string.lower(tostring(nameStr or ""))
+				if weaponExact[ln] then
+					return true
+				end
+				for _, tok in ipairs(weaponTokens) do
+					if string.find(ln, tok, 1, true) then
+						return true
+					end
+				end
+				return false
+			end
+
 			for _, desc in ipairs(cloned:GetDescendants()) do
+				if not desc.Parent then
+					continue
+				end
 				if desc:IsA("LuaSourceContainer")
 					or desc:IsA("Sound")
 					or desc:IsA("ForceField")
 					or desc:IsA("BillboardGui")
 					or desc:IsA("SurfaceGui")
 					or desc:IsA("Tool") then
+					desc:Destroy()
+				elseif modelOpts.StaticPose == true and (desc:IsA("Animator") or desc:IsA("AnimationController") or desc:IsA("Animation")) then
+					desc:Destroy()
+				elseif (modelOpts.HideWeapons == true or modelOpts.StaticPose == true) and isWeaponLikeName(desc.Name) and not limbCheckSet[desc.Name] and desc.Name ~= "HumanoidRootPart" then
 					desc:Destroy()
 				elseif desc:IsA("Motor6D") then
 					if modelOpts.StaticPose == true then
@@ -4204,6 +4235,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					return bestLimb
 				end
 				for _, accChild in ipairs(accFolder:GetChildren()) do
+					if (modelOpts.HideWeapons == true or modelOpts.StaticPose == true) and isWeaponLikeName(accChild.Name) then
+						continue
+					end
 					local okCopy, accClone = pcall(function()
 						local prevA = accChild.Archivable
 						accChild.Archivable = true
