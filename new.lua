@@ -149,7 +149,7 @@ local ThemePresets = {
 		PopupAlpha = 0.12,
 		PreviewAlpha = 0.30,
 		ListboxActiveAlpha = 0.10,
-		BorderThickness = 2,
+		BorderThickness = 3,
 		WinterFX = true,
 	},
 }
@@ -4996,28 +4996,6 @@ function WindowModule.Create(opts)
 		ZIndex = 1,
 	})
 
-	local glowOuter = Utilities.Create("Frame", {
-		Parent = borderFrame,
-		Position = UDim2.fromOffset(-6, -6),
-		Size = UDim2.new(1, 12, 1, 12),
-		BackgroundTransparency = 1,
-		Visible = Theme.WinterFX == true,
-		ZIndex = 0,
-	})
-	local glowOuterStroke = Utilities.ApplyBorder(glowOuter, Theme.Accent, 8)
-	glowOuterStroke.Transparency = 0.82
-
-	local glowInner = Utilities.Create("Frame", {
-		Parent = borderFrame,
-		Position = UDim2.fromOffset(-2, -2),
-		Size = UDim2.new(1, 4, 1, 4),
-		BackgroundTransparency = 1,
-		Visible = Theme.WinterFX == true,
-		ZIndex = 0,
-	})
-	local glowInnerStroke = Utilities.ApplyBorder(glowInner, Theme.Accent, 4)
-	glowInnerStroke.Transparency = 0.52
-
 	local borderGradient = Utilities.Create("UIGradient", {
 		Parent = borderFrame,
 		Rotation = 0,
@@ -5059,135 +5037,47 @@ function WindowModule.Create(opts)
 			ColorSequenceKeypoint.new(1.00, Color3.fromHex("00E5FF")),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0.00, 0.20),
+			NumberSequenceKeypoint.new(0.00, 0.25),
 			NumberSequenceKeypoint.new(0.50, 0.72),
-			NumberSequenceKeypoint.new(1.00, 0.35),
+			NumberSequenceKeypoint.new(1.00, 0.40),
 		}),
 	})
-	local frostInnerRim = Utilities.ApplyBorder(frostOverlay, Color3.fromHex("E0F7FA"), 1)
-	frostInnerRim.Transparency = 0.62
 
-	local grainRng = Random.new(19022026)
-	for _ = 1, 48 do
-		Utilities.Create("Frame", {
-			Parent = frostOverlay,
-			Position = UDim2.fromScale(grainRng:NextNumber(0.01, 0.99), grainRng:NextNumber(0.01, 0.99)),
-			Size = UDim2.fromOffset(grainRng:NextInteger(1, 2), grainRng:NextInteger(1, 2)),
-			BackgroundColor3 = Color3.fromHex("FFFFFF"),
-			BackgroundTransparency = grainRng:NextNumber(0.92, 0.965),
-			BorderSizePixel = 0,
-			ZIndex = 2,
-		})
-	end
-
-	local winterTrim = Utilities.Create("Frame", {
+	local winterFrostImg = Utilities.Create("ImageLabel", {
 		Parent = mainWindow,
+		Position = UDim2.fromOffset(0, 0),
 		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
-		Visible = Theme.WinterFX == true,
-		ZIndex = 9,
-	})
-
-	local topFrostCap = Utilities.Create("Frame", {
-		Parent = winterTrim,
-		Size = UDim2.new(1, 0, 0, 2),
-		BackgroundColor3 = Color3.fromHex("E0F7FA"),
-		BackgroundTransparency = 0.15,
 		BorderSizePixel = 0,
+		Image = "",
+		ScaleType = Enum.ScaleType.Stretch,
+		ImageTransparency = 0.20,
+		Visible = false,
 		ZIndex = 9,
 	})
-	Utilities.Create("UIGradient", {
-		Parent = topFrostCap,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0.00, Color3.fromHex("FFFFFF")),
-			ColorSequenceKeypoint.new(0.50, Color3.fromHex("E0F7FA")),
-			ColorSequenceKeypoint.new(1.00, Color3.fromHex("90E0EF")),
-		}),
-	})
-
-	local icicleRng = Random.new(77412)
-	local icicleX = 6
-	while icicleX < width - 8 do
-		local icW = icicleRng:NextInteger(3, 6)
-		local icH = icicleRng:NextInteger(4, 12)
-		local icBase = Utilities.Create("Frame", {
-			Parent = winterTrim,
-			Position = UDim2.fromOffset(icicleX, 1),
-			Size = UDim2.fromOffset(icW, math.max(3, math.floor(icH * 0.6))),
-			BackgroundColor3 = Color3.fromHex("E0F7FA"),
-			BackgroundTransparency = 0.22,
-			BorderSizePixel = 0,
-			ZIndex = 9,
-		})
-		Utilities.Create("UIGradient", {
-			Parent = icBase,
-			Rotation = 90,
-			Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("90E0EF")),
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.00, 0.12),
-				NumberSequenceKeypoint.new(1.00, 0.85),
-			}),
-		})
-		local tipW = math.max(1, math.floor(icW * 0.45))
-		local icTip = Utilities.Create("Frame", {
-			Parent = winterTrim,
-			Position = UDim2.fromOffset(icicleX + math.floor((icW - tipW) * 0.5), 1 + math.floor(icH * 0.45)),
-			Size = UDim2.fromOffset(tipW, math.max(2, math.ceil(icH * 0.55))),
-			BackgroundColor3 = Color3.fromHex("90E0EF"),
-			BackgroundTransparency = 0.30,
-			BorderSizePixel = 0,
-			ZIndex = 9,
-		})
-		Utilities.Create("UIGradient", {
-			Parent = icTip,
-			Rotation = 90,
-			Transparency = NumberSequence.new({
-				NumberSequenceKeypoint.new(0.00, 0.25),
-				NumberSequenceKeypoint.new(1.00, 0.96),
-			}),
-		})
-		icicleX = icicleX + icW + icicleRng:NextInteger(2, 7)
-	end
-
-	local function createCornerSnowflake(anchor, pos, sizePx)
-		local stamp = Utilities.Create("Frame", {
-			Parent = winterTrim,
-			AnchorPoint = anchor,
-			Position = pos,
-			Size = UDim2.fromOffset(sizePx, sizePx),
-			BackgroundTransparency = 1,
-			ZIndex = 9,
-		})
-		for _, rot in ipairs({ 0, 60, 120 }) do
-			Utilities.Create("Frame", {
-				Parent = stamp,
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = UDim2.fromScale(0.5, 0.5),
-				Size = UDim2.fromOffset(sizePx, 1),
-				Rotation = rot,
-				BackgroundColor3 = Color3.fromHex("E0F7FA"),
-				BackgroundTransparency = 0.28,
-				BorderSizePixel = 0,
-				ZIndex = 9,
-			})
+	local winterFrostRequested = false
+	local winterFrostLoaded = false
+	local function ensureWinterFrostImage()
+		if winterFrostLoaded then
+			winterFrostImg.Visible = Theme.WinterFX == true
+			return
 		end
-		Utilities.Create("Frame", {
-			Parent = stamp,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = UDim2.fromScale(0.5, 0.5),
-			Size = UDim2.fromOffset(4, 4),
-			Rotation = 45,
-			BackgroundColor3 = Color3.fromHex("FFFFFF"),
-			BackgroundTransparency = 0.15,
-			BorderSizePixel = 0,
-			ZIndex = 10,
-		})
+		if winterFrostRequested then
+			return
+		end
+		winterFrostRequested = true
+		task.spawn(function()
+			local asset = Utilities.LoadRemoteImage(
+				"https://raw.githubusercontent.com/Mrsims0/Ui/main/gig/Gemini_Generated_Image_8adc8c2c63d4f3f7.png",
+				"fatality_winter_frost_v1.png"
+			)
+			if asset and winterFrostImg and winterFrostImg.Parent then
+				winterFrostImg.Image = asset
+				winterFrostLoaded = true
+				winterFrostImg.Visible = Theme.WinterFX == true
+			end
+		end)
 	end
-
-	createCornerSnowflake(Vector2.new(0, 0), UDim2.fromOffset(4, 4), 14)
-	createCornerSnowflake(Vector2.new(1, 0), UDim2.new(1, -4, 0, 4), 14)
-	createCornerSnowflake(Vector2.new(0, 1), UDim2.new(0, 4, 1, -4), 14)
-	createCornerSnowflake(Vector2.new(1, 1), UDim2.new(1, -4, 1, -4), 14)
 
 	local header = Utilities.Create("Frame", {
 		Parent = mainWindow,
@@ -6177,12 +6067,13 @@ function WindowModule.Create(opts)
 		if Theme.WinterFX == true then
 			borderGradient.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.00, Theme.Accent),
-				ColorSequenceKeypoint.new(0.25, Theme.AccentHighlight),
-				ColorSequenceKeypoint.new(0.50, Theme.AccentTop),
-				ColorSequenceKeypoint.new(0.75, Theme.TextInactive),
+				ColorSequenceKeypoint.new(0.25, Theme.HeaderTop),
+				ColorSequenceKeypoint.new(0.50, Theme.WindowBase),
+				ColorSequenceKeypoint.new(0.75, Theme.AccentTop),
 				ColorSequenceKeypoint.new(1.00, Theme.Accent),
 			})
 			ensureSnowParticles()
+			ensureWinterFrostImage()
 		else
 			borderGradient.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.00, Theme.Accent),
@@ -6191,13 +6082,9 @@ function WindowModule.Create(opts)
 				ColorSequenceKeypoint.new(0.75, Theme.AccentTop),
 				ColorSequenceKeypoint.new(1.00, Theme.Accent),
 			})
+			winterFrostImg.Visible = false
 		end
-		glowOuterStroke.Color = Theme.Accent
-		glowInnerStroke.Color = Theme.Accent
-		glowOuter.Visible = Theme.WinterFX == true
-		glowInner.Visible = Theme.WinterFX == true
 		frostOverlay.Visible = Theme.WinterFX == true
-		winterTrim.Visible = Theme.WinterFX == true
 		snowBackdrop.Visible = Theme.WinterFX == true and State.Visible == true
 		if logoGlowImg then
 			logoGlowImg.ImageColor3 = Theme.Accent
