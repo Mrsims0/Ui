@@ -1693,15 +1693,56 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		ClipsDescendants = true,
 		ZIndex = 2,
 	})
-	local bodyStroke = Utilities.ApplyBorder(bodyFrame, Theme.GroupboxBorder, 1)
+
+	local leftBorder = Utilities.Create("Frame", {
+		Parent = wrapper,
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.new(0, 1, 1, -6),
+		BackgroundColor3 = Theme.GroupboxBorder,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	})
+	local rightBorder = Utilities.Create("Frame", {
+		Parent = wrapper,
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, 0, 0, 6),
+		Size = UDim2.new(0, 1, 1, -6),
+		BackgroundColor3 = Theme.GroupboxBorder,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	})
+	local bottomBorder = Utilities.Create("Frame", {
+		Parent = wrapper,
+		AnchorPoint = Vector2.new(0, 1),
+		Position = UDim2.new(0, 0, 1, 0),
+		Size = UDim2.new(1, 0, 0, 1),
+		BackgroundColor3 = Theme.GroupboxBorder,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	})
+	local topLeftBorder = Utilities.Create("Frame", {
+		Parent = wrapper,
+		Position = UDim2.fromOffset(0, 6),
+		Size = UDim2.fromOffset(9, 1),
+		BackgroundColor3 = Theme.GroupboxBorder,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	})
+	local topRightBorder = Utilities.Create("Frame", {
+		Parent = wrapper,
+		Position = UDim2.fromOffset(60, 6),
+		Size = UDim2.new(1, -60, 0, 1),
+		BackgroundColor3 = Theme.GroupboxBorder,
+		BorderSizePixel = 0,
+		ZIndex = 3,
+	})
 
 	local titleCutout = Utilities.Create("TextLabel", {
 		Parent = wrapper,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 14),
 		Position = UDim2.fromOffset(10, -1),
-		BackgroundColor3 = Theme.GroupboxTitleBg,
-		BackgroundTransparency = Theme.GroupboxTitleAlpha,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Font = Theme.FontSemibold,
 		TextSize = 13,
@@ -1710,21 +1751,33 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
 	})
+	Utilities.Create("UIPadding", {
+		Parent = titleCutout,
+		PaddingLeft = UDim.new(0, 4),
+		PaddingRight = UDim.new(0, 4),
+	})
+	local function updateTopBorderGap()
+		local bounds = Services.TextService:GetTextSize(titleCutout.Text, 13, Theme.FontSemibold, Vector2.new(300, 20))
+		local titleW = math.max(titleCutout.AbsoluteSize.X, bounds.X + 8)
+		local gapEnd = 10 + titleW + 2
+		topRightBorder.Position = UDim2.fromOffset(gapEnd, 6)
+		topRightBorder.Size = UDim2.new(1, -gapEnd, 0, 1)
+	end
+	updateTopBorderGap()
+	Utilities.Track(titleCutout:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateTopBorderGap))
+	Utilities.Track(titleCutout:GetPropertyChangedSignal("Text"):Connect(updateTopBorderGap))
 	Utilities.OnThemeChanged(function()
 		if bodyFrame and bodyFrame.Parent then
 			bodyFrame.BackgroundColor3 = Theme.GroupboxBg
 			bodyFrame.BackgroundTransparency = Theme.GroupboxAlpha
-			bodyStroke.Color = Theme.GroupboxBorder
-			titleCutout.BackgroundColor3 = Theme.GroupboxTitleBg
-			titleCutout.BackgroundTransparency = Theme.GroupboxTitleAlpha
+			leftBorder.BackgroundColor3 = Theme.GroupboxBorder
+			rightBorder.BackgroundColor3 = Theme.GroupboxBorder
+			bottomBorder.BackgroundColor3 = Theme.GroupboxBorder
+			topLeftBorder.BackgroundColor3 = Theme.GroupboxBorder
+			topRightBorder.BackgroundColor3 = Theme.GroupboxBorder
 			titleCutout.TextColor3 = Theme.TextActive
 		end
 	end)
-	Utilities.Create("UIPadding", {
-		Parent = titleCutout,
-		PaddingLeft = UDim.new(0, 5),
-		PaddingRight = UDim.new(0, 5),
-	})
 
 	local container = Utilities.Create("Frame", {
 		Parent = bodyFrame,
@@ -2202,33 +2255,31 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Parent = holder,
 			AnchorPoint = Vector2.new(1, 0),
 			Size = UDim2.fromOffset(13, 13),
-			Position = UDim2.new(1, -16, 0, 0),
-			BackgroundColor3 = Theme.RecessedBg,
+			Position = UDim2.new(1, -15, 0, 0),
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = Theme.FontBold,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = Theme.TextRegular,
 			Text = "-",
 			ZIndex = 4,
 		})
-		local minusStroke = Utilities.ApplyBorder(minusBtn, Theme.RecessedBorder, 1)
 
 		local plusBtn = Utilities.Create("TextButton", {
 			Parent = holder,
 			AnchorPoint = Vector2.new(1, 0),
 			Size = UDim2.fromOffset(13, 13),
 			Position = UDim2.new(1, 0, 0, 0),
-			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			AutoButtonColor = false,
 			Font = Theme.FontBold,
-			TextSize = 11,
+			TextSize = 12,
 			TextColor3 = Theme.TextRegular,
 			Text = "+",
 			ZIndex = 4,
 		})
-		local plusStroke = Utilities.ApplyBorder(plusBtn, Theme.RecessedBorder, 1)
 
 		local track = Utilities.Create("TextButton", {
 			Parent = holder,
@@ -2266,12 +2317,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		Utilities.OnThemeChanged(function()
 			if holder and holder.Parent then
 				label.TextColor3 = Theme.TextRegular
-				minusBtn.BackgroundColor3 = Theme.RecessedBg
 				minusBtn.TextColor3 = Theme.TextRegular
-				minusStroke.Color = Theme.RecessedBorder
-				plusBtn.BackgroundColor3 = Theme.RecessedBg
 				plusBtn.TextColor3 = Theme.TextRegular
-				plusStroke.Color = Theme.RecessedBorder
 				track.BackgroundColor3 = Theme.RecessedBg
 				track.BackgroundTransparency = Theme.RecessedAlpha
 				trackStroke.Color = Theme.RecessedBorder
@@ -2387,18 +2434,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			slider:Set(value + step)
 		end))
 
-		local microPairs = {
-			{ btn = minusBtn, stroke = minusStroke },
-			{ btn = plusBtn, stroke = plusStroke },
-		}
-		for _, pair in ipairs(microPairs) do
-			Utilities.Track(pair.btn.MouseEnter:Connect(function()
-				Utilities.Tween(pair.btn, 0.08, { TextColor3 = Theme.TextActive })
-				Utilities.Tween(pair.stroke, 0.08, { Color = Theme.HoverBorder })
+		for _, btn in ipairs({ minusBtn, plusBtn }) do
+			Utilities.Track(btn.MouseEnter:Connect(function()
+				Utilities.Tween(btn, 0.08, { TextColor3 = Theme.TextActive })
 			end))
-			Utilities.Track(pair.btn.MouseLeave:Connect(function()
-				Utilities.Tween(pair.btn, 0.08, { TextColor3 = Theme.TextRegular })
-				Utilities.Tween(pair.stroke, 0.08, { Color = Theme.RecessedBorder })
+			Utilities.Track(btn.MouseLeave:Connect(function()
+				Utilities.Tween(btn, 0.08, { TextColor3 = Theme.TextRegular })
 			end))
 		end
 
@@ -4547,12 +4588,15 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				if not desc.Parent then
 					continue
 				end
+				local lowerN = string.lower(desc.Name)
 				if desc:IsA("LuaSourceContainer")
 					or desc:IsA("Sound")
 					or desc:IsA("ForceField")
 					or desc:IsA("BillboardGui")
 					or desc:IsA("SurfaceGui")
 					or desc:IsA("Tool") then
+					desc:Destroy()
+				elseif (desc:IsA("Folder") or desc:IsA("Model")) and (string.find(lowerN, "hitbox", 1, true) ~= nil or string.find(lowerN, "collision", 1, true) ~= nil or string.find(lowerN, "ragdoll", 1, true) ~= nil or lowerN == "col") then
 					desc:Destroy()
 				elseif modelOpts.StaticPose == true and (desc:IsA("Animator") or desc:IsA("AnimationController") or desc:IsA("Animation")) then
 					desc:Destroy()
@@ -4563,10 +4607,14 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						desc.Transform = CFrame.new()
 					end
 				elseif desc:IsA("BasePart") then
-					local lowerN = string.lower(desc.Name)
 					local inAcc = desc:FindFirstAncestorOfClass("Accessory") ~= nil
-					local isHiddenUtil = lowerN == "humanoidrootpart"
+					local hasHitboxAttr = (desc:GetAttribute("Hitbox") == true)
+					local isHiddenUtil = hasHitboxAttr
+						or lowerN == "humanoidrootpart"
+						or lowerN == "col"
 						or string.find(lowerN, "hitbox", 1, true) ~= nil
+						or string.find(lowerN, "headhb", 1, true) ~= nil
+						or string.sub(lowerN, -2) == "hb"
 						or string.find(lowerN, "ragdoll", 1, true) ~= nil
 						or string.find(lowerN, "ring", 1, true) ~= nil
 						or string.find(lowerN, "circle", 1, true) ~= nil
@@ -4576,15 +4624,23 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						or string.find(lowerN, "bullet", 1, true) ~= nil
 						or desc.Name == "Flash"
 						or desc.Name == "GunVisual"
-					if isHiddenUtil then
+						or (desc.Transparency >= 0.85 and (not inAcc))
+					if hasHitboxAttr or string.find(lowerN, "hitbox", 1, true) ~= nil or string.find(lowerN, "headhb", 1, true) ~= nil or lowerN == "col" or (desc.Transparency >= 0.85 and not limbCheckSet[desc.Name] and not inAcc and lowerN ~= "humanoidrootpart") then
+						desc:Destroy()
+					elseif isHiddenUtil then
 						desc.Transparency = 1
 						desc.LocalTransparencyModifier = 0
-					elseif limbCheckSet[desc.Name] or inAcc then
+					elseif (limbCheckSet[desc.Name] or inAcc) and desc.Parent == cloned then
+						desc.Transparency = 0
+						desc.LocalTransparencyModifier = 0
+					elseif inAcc then
 						desc.Transparency = 0
 						desc.LocalTransparencyModifier = 0
 					end
-					desc.Anchored = false
-					desc.CanCollide = false
+					if desc.Parent then
+						desc.Anchored = false
+						desc.CanCollide = false
+					end
 				end
 			end
 
