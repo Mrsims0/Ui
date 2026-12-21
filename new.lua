@@ -8,14 +8,17 @@ local Services = {
 	GuiService = game:GetService("GuiService"),
 	HttpService = game:GetService("HttpService"),
 	TextService = game:GetService("TextService"),
+	Lighting = game:GetService("Lighting"),
 }
 
 local Theme = {
+	Name = "Default",
 	WindowBase = Color3.fromHex("141028"),
 	HeaderTop = Color3.fromHex("242047"),
 	HeaderBottom = Color3.fromHex("191533"),
 	SubTabBg = Color3.fromHex("16122E"),
 	GroupboxBg = Color3.fromHex("191533"),
+	GroupboxTitleBg = Color3.fromHex("191533"),
 	GroupboxBorder = Color3.fromHex("2F2A57"),
 	RecessedBg = Color3.fromHex("141029"),
 	RecessedBorder = Color3.fromHex("322C5C"),
@@ -30,6 +33,23 @@ local Theme = {
 	TextActive = Color3.fromHex("FFFFFF"),
 	GlitchCyan = Color3.fromHex("00F0FF"),
 	PopupShadow = Color3.fromHex("0B0818"),
+	KeybindBg = Color3.fromHex("1A1536"),
+	KeybindHoverBg = Color3.fromHex("0C091C"),
+	CheckerA = Color3.fromRGB(52, 46, 92),
+	CheckerB = Color3.fromRGB(28, 23, 54),
+	DropdownBarClosed = Color3.fromRGB(12, 10, 20),
+	WeaponHoverText = Color3.fromHex("D4CEF0"),
+	HolidayRed = Color3.fromHex("EB055A"),
+	WindowAlpha = 0,
+	HeaderAlpha = 0,
+	SubTabAlpha = 0,
+	GroupboxAlpha = 0,
+	GroupboxTitleAlpha = 0,
+	RecessedAlpha = 0,
+	PopupAlpha = 0,
+	PreviewAlpha = 0,
+	ListboxActiveAlpha = 0.78,
+	WinterFX = false,
 	FontRegular = Enum.Font.Gotham,
 	FontSemibold = Enum.Font.GothamSemibold,
 	FontBold = Enum.Font.GothamBold,
@@ -49,10 +69,97 @@ local Theme = {
 	WeaponBarHeight = 42,
 }
 
+local ThemePresets = {
+	Default = {
+		Name = "Default",
+		WindowBase = Color3.fromHex("141028"),
+		HeaderTop = Color3.fromHex("242047"),
+		HeaderBottom = Color3.fromHex("191533"),
+		SubTabBg = Color3.fromHex("16122E"),
+		GroupboxBg = Color3.fromHex("191533"),
+		GroupboxTitleBg = Color3.fromHex("191533"),
+		GroupboxBorder = Color3.fromHex("2F2A57"),
+		RecessedBg = Color3.fromHex("141029"),
+		RecessedBorder = Color3.fromHex("322C5C"),
+		RecessedBorderHover = Color3.fromHex("6B63AB"),
+		HoverBorder = Color3.fromHex("8F194B"),
+		Accent = Color3.fromHex("EB055A"),
+		AccentTop = Color3.fromHex("F5186B"),
+		AccentBottom = Color3.fromHex("B50747"),
+		AccentHighlight = Color3.fromHex("FF78AB"),
+		TextInactive = Color3.fromHex("7C769E"),
+		TextRegular = Color3.fromHex("B8B3D4"),
+		TextActive = Color3.fromHex("FFFFFF"),
+		GlitchCyan = Color3.fromHex("00F0FF"),
+		PopupShadow = Color3.fromHex("0B0818"),
+		KeybindBg = Color3.fromHex("1A1536"),
+		KeybindHoverBg = Color3.fromHex("0C091C"),
+		CheckerA = Color3.fromRGB(52, 46, 92),
+		CheckerB = Color3.fromRGB(28, 23, 54),
+		DropdownBarClosed = Color3.fromRGB(12, 10, 20),
+		WeaponHoverText = Color3.fromHex("D4CEF0"),
+		HolidayRed = Color3.fromHex("EB055A"),
+		WindowAlpha = 0,
+		HeaderAlpha = 0,
+		SubTabAlpha = 0,
+		GroupboxAlpha = 0,
+		GroupboxTitleAlpha = 0,
+		RecessedAlpha = 0,
+		PopupAlpha = 0,
+		PreviewAlpha = 0,
+		ListboxActiveAlpha = 0.78,
+		BorderThickness = 3,
+		WinterFX = false,
+	},
+	Winter = {
+		Name = "Winter",
+		WindowBase = Color3.fromHex("0F2545"),
+		HeaderTop = Color3.fromHex("14385C"),
+		HeaderBottom = Color3.fromHex("0F2545"),
+		SubTabBg = Color3.fromHex("14385C"),
+		GroupboxBg = Color3.fromHex("14385C"),
+		GroupboxTitleBg = Color3.fromHex("112E50"),
+		GroupboxBorder = Color3.fromHex("48CAE4"),
+		RecessedBg = Color3.fromHex("0B1E38"),
+		RecessedBorder = Color3.fromHex("2E6F95"),
+		RecessedBorderHover = Color3.fromHex("90E0EF"),
+		HoverBorder = Color3.fromHex("90E0EF"),
+		Accent = Color3.fromHex("00E5FF"),
+		AccentTop = Color3.fromHex("48CAE4"),
+		AccentBottom = Color3.fromHex("00B4D8"),
+		AccentHighlight = Color3.fromHex("E0F7FA"),
+		TextInactive = Color3.fromHex("90E0EF"),
+		TextRegular = Color3.fromHex("E0F7FA"),
+		TextActive = Color3.fromHex("FFFFFF"),
+		GlitchCyan = Color3.fromHex("00E5FF"),
+		PopupShadow = Color3.fromHex("061326"),
+		KeybindBg = Color3.fromHex("0D2442"),
+		KeybindHoverBg = Color3.fromHex("07172C"),
+		CheckerA = Color3.fromHex("1A4670"),
+		CheckerB = Color3.fromHex("0E2642"),
+		DropdownBarClosed = Color3.fromHex("08192E"),
+		WeaponHoverText = Color3.fromHex("FFFFFF"),
+		HolidayRed = Color3.fromHex("D90429"),
+		WindowAlpha = 0.15,
+		HeaderAlpha = 0.15,
+		SubTabAlpha = 0.25,
+		GroupboxAlpha = 0.30,
+		GroupboxTitleAlpha = 0.12,
+		RecessedAlpha = 0.28,
+		PopupAlpha = 0.12,
+		PreviewAlpha = 0.30,
+		ListboxActiveAlpha = 0.10,
+		BorderThickness = 2,
+		WinterFX = true,
+	},
+}
+
 local State = {
 	Flags = {},
 	Configs = {},
 	Connections = {},
+	ThemeListeners = {},
+	ActiveTheme = "Default",
 	ActiveDropdown = nil,
 	ActiveColorPicker = nil,
 	ActiveKeybindMenu = nil,
@@ -114,6 +221,26 @@ function Utilities.Tween(obj, duration, props, style, direction)
 	return tw
 end
 
+function Utilities.OnThemeChanged(fn)
+	table.insert(State.ThemeListeners, fn)
+	return fn
+end
+
+function Utilities.ApplyThemePreset(themeName)
+	local picked = ThemePresets.Default
+	local key = string.lower(tostring(themeName or "Default"))
+	if key == "winter" then
+		picked = ThemePresets.Winter
+	end
+	State.ActiveTheme = picked.Name
+	for k, v in pairs(picked) do
+		Theme[k] = v
+	end
+	for _, fn in ipairs(State.ThemeListeners) do
+		pcall(fn)
+	end
+end
+
 function Utilities.ApplyBorder(parent, color, thickness)
 	return Utilities.Create("UIStroke", {
 		Parent = parent,
@@ -146,6 +273,17 @@ function Utilities.ApplyPinkGradient(parent, addHighlight)
 			ZIndex = parent.ZIndex + 1,
 		})
 	end
+	Utilities.OnThemeChanged(function()
+		if grad and grad.Parent then
+			grad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Theme.AccentTop),
+				ColorSequenceKeypoint.new(1, Theme.AccentBottom),
+			})
+		end
+		if highlight and highlight.Parent then
+			highlight.BackgroundColor3 = Theme.AccentHighlight
+		end
+	end)
 	return grad, highlight
 end
 
@@ -355,7 +493,7 @@ end
 function Utilities.ApplySubtleBottomGlow(frame)
 	frame.BackgroundColor3 = Theme.Accent
 	frame.BackgroundTransparency = 1
-	return Utilities.Create("UIGradient", {
+	local grad = Utilities.Create("UIGradient", {
 		Parent = frame,
 		Rotation = 90,
 		Transparency = NumberSequence.new({
@@ -364,6 +502,12 @@ function Utilities.ApplySubtleBottomGlow(frame)
 			NumberSequenceKeypoint.new(1.00, 0.72),
 		}),
 	})
+	Utilities.OnThemeChanged(function()
+		if frame and frame.Parent then
+			frame.BackgroundColor3 = Theme.Accent
+		end
+	end)
+	return grad
 end
 
 function Utilities.IsInsideGui(guiObject, pos)
@@ -398,12 +542,13 @@ function Widgets.CreateKeybindMenuPopup()
 		Parent = State.OverlayLayer,
 		Size = UDim2.fromOffset(92, 0),
 		BackgroundColor3 = Theme.GroupboxBg,
+		BackgroundTransparency = Theme.PopupAlpha,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		Visible = false,
 		ZIndex = 115,
 	})
-	Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
+	local popupStroke = Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
 
 	Utilities.Create("UIListLayout", {
 		Parent = popup,
@@ -450,6 +595,14 @@ function Widgets.CreateKeybindMenuPopup()
 			ZIndex = 116,
 		})
 		modeButtons[modeName] = btn
+
+		Utilities.OnThemeChanged(function()
+			if btn and btn.Parent then
+				btn.BackgroundColor3 = Theme.RecessedBg
+				outerStroke.Color = Theme.RecessedBorder
+				btnLabel.TextColor3 = Theme.TextActive
+			end
+		end)
 
 		Utilities.Track(btn.MouseEnter:Connect(function()
 			local isActive = currentOwner and currentOwner.GetMode() == modeName
@@ -504,6 +657,15 @@ function Widgets.CreateKeybindMenuPopup()
 		State.ActiveKeybindMenu = controller
 	end
 
+	Utilities.OnThemeChanged(function()
+		if popup and popup.Parent then
+			popup.BackgroundColor3 = Theme.GroupboxBg
+			popup.BackgroundTransparency = Theme.PopupAlpha
+			popupStroke.Color = Theme.GroupboxBorder
+			refreshModes(currentOwner and currentOwner.GetMode() or "TOGGLE")
+		end
+	end)
+
 	return controller
 end
 
@@ -512,11 +674,12 @@ function Widgets.CreateColorPickerPopup()
 		Parent = State.OverlayLayer,
 		Size = UDim2.fromOffset(216, 276),
 		BackgroundColor3 = Theme.GroupboxBg,
+		BackgroundTransparency = Theme.PopupAlpha,
 		BorderSizePixel = 0,
 		Visible = false,
 		ZIndex = 120,
 	})
-	Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
+	local popupStroke = Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
 
 	local shadow = Utilities.Create("Frame", {
 		Parent = popup,
@@ -538,7 +701,7 @@ function Widgets.CreateColorPickerPopup()
 		BorderSizePixel = 0,
 		ZIndex = 121,
 	})
-	Utilities.ApplyBorder(svBox, Theme.RecessedBorder, 1)
+	local svStroke = Utilities.ApplyBorder(svBox, Theme.RecessedBorder, 1)
 
 	local satOverlay = Utilities.Create("Frame", {
 		Parent = svBox,
@@ -582,7 +745,7 @@ function Widgets.CreateColorPickerPopup()
 		BorderSizePixel = 0,
 		ZIndex = 125,
 	})
-	Utilities.ApplyBorder(svCursor, Theme.TextActive, 1)
+	local svCursorStroke = Utilities.ApplyBorder(svCursor, Theme.TextActive, 1)
 
 	local hueBar = Utilities.Create("TextButton", {
 		Parent = popup,
@@ -594,7 +757,7 @@ function Widgets.CreateColorPickerPopup()
 		BorderSizePixel = 0,
 		ZIndex = 121,
 	})
-	Utilities.ApplyBorder(hueBar, Theme.RecessedBorder, 1)
+	local hueBarStroke = Utilities.ApplyBorder(hueBar, Theme.RecessedBorder, 1)
 	Utilities.Create("UIGradient", {
 		Parent = hueBar,
 		Rotation = 0,
@@ -618,7 +781,7 @@ function Widgets.CreateColorPickerPopup()
 		BorderSizePixel = 0,
 		ZIndex = 125,
 	})
-	Utilities.ApplyBorder(hueCursor, Theme.WindowBase, 1)
+	local hueCursorStroke = Utilities.ApplyBorder(hueCursor, Theme.WindowBase, 1)
 
 	local alphaBar = Utilities.Create("TextButton", {
 		Parent = popup,
@@ -630,27 +793,28 @@ function Widgets.CreateColorPickerPopup()
 		BorderSizePixel = 0,
 		ZIndex = 121,
 	})
-	Utilities.ApplyBorder(alphaBar, Theme.RecessedBorder, 1)
+	local alphaBarStroke = Utilities.ApplyBorder(alphaBar, Theme.RecessedBorder, 1)
 
 	local checkerContainer = Utilities.Create("Frame", {
 		Parent = alphaBar,
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(52, 46, 92),
+		BackgroundColor3 = Theme.CheckerA,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 121,
 	})
+	local checkerCells = {}
 	for cx = 0, 32 do
 		for cy = 0, 1 do
 			if (cx + cy) % 2 == 0 then
-				Utilities.Create("Frame", {
+				table.insert(checkerCells, Utilities.Create("Frame", {
 					Parent = checkerContainer,
 					Position = UDim2.fromOffset(cx * 6, cy * 6),
 					Size = UDim2.fromOffset(6, 6),
-					BackgroundColor3 = Color3.fromRGB(28, 23, 54),
+					BackgroundColor3 = Theme.CheckerB,
 					BorderSizePixel = 0,
 					ZIndex = 121,
-				})
+				}))
 			end
 		end
 	end
@@ -680,7 +844,7 @@ function Widgets.CreateColorPickerPopup()
 		BorderSizePixel = 0,
 		ZIndex = 125,
 	})
-	Utilities.ApplyBorder(alphaCursor, Theme.WindowBase, 1)
+	local alphaCursorStroke = Utilities.ApplyBorder(alphaCursor, Theme.WindowBase, 1)
 
 	local rainbowEnabled = false
 	local rainbowRow = Utilities.Create("TextButton", {
@@ -760,7 +924,7 @@ function Widgets.CreateColorPickerPopup()
 			ZIndex = 122,
 		})
 		local grad = Utilities.ApplyPinkGradient(actFill, true)
-		Utilities.Create("TextLabel", {
+		local actLbl = Utilities.Create("TextLabel", {
 			Parent = actBtn,
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -770,6 +934,13 @@ function Widgets.CreateColorPickerPopup()
 			Text = btnText,
 			ZIndex = 124,
 		})
+		Utilities.OnThemeChanged(function()
+			if actBtn and actBtn.Parent then
+				actBtn.BackgroundColor3 = Theme.RecessedBg
+				actStroke.Color = Theme.RecessedBorder
+				actLbl.TextColor3 = Theme.TextActive
+			end
+		end)
 		Utilities.Track(actBtn.MouseEnter:Connect(function()
 			Utilities.Tween(actStroke, 0.1, { Color = Theme.RecessedBorderHover })
 			grad.Color = ColorSequence.new({
@@ -801,6 +972,31 @@ function Widgets.CreateColorPickerPopup()
 		ClearTextOnFocus = false,
 		ZIndex = 121,
 	})
+
+	Utilities.OnThemeChanged(function()
+		if popup and popup.Parent then
+			popup.BackgroundColor3 = Theme.GroupboxBg
+			popup.BackgroundTransparency = Theme.PopupAlpha
+			popupStroke.Color = Theme.GroupboxBorder
+			shadow.BackgroundColor3 = Theme.PopupShadow
+			svStroke.Color = Theme.RecessedBorder
+			svCursorStroke.Color = Theme.TextActive
+			hueBarStroke.Color = Theme.RecessedBorder
+			hueCursor.BackgroundColor3 = Theme.AccentTop
+			hueCursorStroke.Color = Theme.WindowBase
+			alphaBar.BackgroundColor3 = Theme.RecessedBg
+			alphaBarStroke.Color = Theme.RecessedBorder
+			checkerContainer.BackgroundColor3 = Theme.CheckerA
+			for _, cell in ipairs(checkerCells) do
+				cell.BackgroundColor3 = Theme.CheckerB
+			end
+			alphaCursor.BackgroundColor3 = Theme.AccentTop
+			alphaCursorStroke.Color = Theme.WindowBase
+			rainbowBox.BackgroundColor3 = Theme.RecessedBg
+			updateRainbowVisual()
+			hexInput.TextColor3 = Theme.TextRegular
+		end
+	end)
 
 	local currentH, currentS, currentV = 0.94, 0.97, 0.92
 	local currentAlpha = 1
@@ -978,27 +1174,38 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 		Text = "",
 		AutoButtonColor = false,
 		Size = UDim2.fromOffset(32, 13),
-		BackgroundColor3 = Color3.fromRGB(48, 42, 84),
+		BackgroundColor3 = Theme.CheckerA,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = zBase or 4,
 	})
 	local swatchStroke = Utilities.ApplyBorder(swatch, Theme.RecessedBorder, 1)
 
+	local swatchCells = {}
 	for cx = 0, 7 do
 		for cy = 0, 2 do
 			if (cx + cy) % 2 == 0 then
-				Utilities.Create("Frame", {
+				table.insert(swatchCells, Utilities.Create("Frame", {
 					Parent = swatch,
 					Position = UDim2.fromOffset(cx * 4, cy * 4),
 					Size = UDim2.fromOffset(4, 4),
-					BackgroundColor3 = Color3.fromRGB(26, 21, 52),
+					BackgroundColor3 = Theme.CheckerB,
 					BorderSizePixel = 0,
 					ZIndex = zBase or 4,
-				})
+				}))
 			end
 		end
 	end
+
+	Utilities.OnThemeChanged(function()
+		if swatch and swatch.Parent then
+			swatch.BackgroundColor3 = Theme.CheckerA
+			swatchStroke.Color = Theme.RecessedBorder
+			for _, cell in ipairs(swatchCells) do
+				cell.BackgroundColor3 = Theme.CheckerB
+			end
+		end
+	end)
 
 	local colorFill = Utilities.Create("Frame", {
 		Parent = swatch,
@@ -1105,14 +1312,11 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 		table.insert(stateListeners, stateCallback)
 	end
 
-	local normalBg = Color3.fromHex("1A1536")
-	local hoverBg = Color3.fromHex("0C091C")
-
 	local badge = Utilities.Create("TextButton", {
 		Parent = parent,
 		AutoButtonColor = false,
 		Size = UDim2.fromOffset(34, 14),
-		BackgroundColor3 = normalBg,
+		BackgroundColor3 = Theme.KeybindBg,
 		BorderSizePixel = 0,
 		Font = Theme.FontSemibold,
 		TextSize = 10,
@@ -1145,18 +1349,24 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 	local function updateBadgeAppearance()
 		if listening then
 			badge.TextColor3 = Theme.Accent
-			badge.BackgroundColor3 = hoverBg
+			badge.BackgroundColor3 = Theme.KeybindHoverBg
 			stroke.Color = Theme.Accent
 		elseif badgeHovered then
 			badge.TextColor3 = Theme.TextActive
-			Utilities.Tween(badge, 0.1, { BackgroundColor3 = normalBg })
+			Utilities.Tween(badge, 0.1, { BackgroundColor3 = Theme.KeybindBg })
 			Utilities.Tween(stroke, 0.1, { Color = Theme.Accent })
 		else
 			badge.TextColor3 = Theme.TextActive
-			Utilities.Tween(badge, 0.1, { BackgroundColor3 = normalBg })
+			Utilities.Tween(badge, 0.1, { BackgroundColor3 = Theme.KeybindBg })
 			Utilities.Tween(stroke, 0.1, { Color = Theme.RecessedBorder })
 		end
 	end
+
+	Utilities.OnThemeChanged(function()
+		if badge and badge.Parent then
+			updateBadgeAppearance()
+		end
+	end)
 
 	local obj = {}
 	obj.Button = badge
@@ -1354,18 +1564,20 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		Size = UDim2.new(1, 0, 1, -6),
 		Position = UDim2.fromOffset(0, 6),
 		BackgroundColor3 = Theme.GroupboxBg,
+		BackgroundTransparency = Theme.GroupboxAlpha,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 2,
 	})
-	Utilities.ApplyBorder(bodyFrame, Theme.GroupboxBorder, 1)
+	local bodyStroke = Utilities.ApplyBorder(bodyFrame, Theme.GroupboxBorder, 1)
 
 	local titleCutout = Utilities.Create("TextLabel", {
 		Parent = wrapper,
 		AutomaticSize = Enum.AutomaticSize.X,
 		Size = UDim2.fromOffset(0, 14),
 		Position = UDim2.fromOffset(10, -1),
-		BackgroundColor3 = Theme.GroupboxBg,
+		BackgroundColor3 = Theme.GroupboxTitleBg,
+		BackgroundTransparency = Theme.GroupboxTitleAlpha,
 		BorderSizePixel = 0,
 		Font = Theme.FontSemibold,
 		TextSize = 13,
@@ -1374,6 +1586,16 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		TextXAlignment = Enum.TextXAlignment.Center,
 		ZIndex = 4,
 	})
+	Utilities.OnThemeChanged(function()
+		if bodyFrame and bodyFrame.Parent then
+			bodyFrame.BackgroundColor3 = Theme.GroupboxBg
+			bodyFrame.BackgroundTransparency = Theme.GroupboxAlpha
+			bodyStroke.Color = Theme.GroupboxBorder
+			titleCutout.BackgroundColor3 = Theme.GroupboxTitleBg
+			titleCutout.BackgroundTransparency = Theme.GroupboxTitleAlpha
+			titleCutout.TextColor3 = Theme.TextActive
+		end
+	end)
 	Utilities.Create("UIPadding", {
 		Parent = titleCutout,
 		PaddingLeft = UDim.new(0, 5),
@@ -1564,6 +1786,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Size = UDim2.fromOffset(12, 12),
 			Position = UDim2.fromOffset(0, 2),
 			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = Theme.RecessedAlpha,
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		})
@@ -1625,6 +1848,14 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Utilities.Tween(label, 0.1, { TextColor3 = targetColor })
 			Utilities.Tween(boxStroke, 0.1, { Color = targetBorder })
 		end
+
+		Utilities.OnThemeChanged(function()
+			if row and row.Parent then
+				box.BackgroundColor3 = Theme.RecessedBg
+				box.BackgroundTransparency = Theme.RecessedAlpha
+				updateVisual()
+			end
+		end)
 
 		Utilities.Track(clickArea.MouseEnter:Connect(function()
 			hovered = true
@@ -1881,6 +2112,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Size = UDim2.new(1, 0, 0, 14),
 			Position = UDim2.fromOffset(0, 17),
 			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = Theme.RecessedAlpha,
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
 			ZIndex = 3,
@@ -1905,6 +2137,22 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Text = "",
 			ZIndex = 5,
 		})
+
+		Utilities.OnThemeChanged(function()
+			if holder and holder.Parent then
+				label.TextColor3 = Theme.TextRegular
+				minusBtn.BackgroundColor3 = Theme.RecessedBg
+				minusBtn.TextColor3 = Theme.TextRegular
+				minusStroke.Color = Theme.RecessedBorder
+				plusBtn.BackgroundColor3 = Theme.RecessedBg
+				plusBtn.TextColor3 = Theme.TextRegular
+				plusStroke.Color = Theme.RecessedBorder
+				track.BackgroundColor3 = Theme.RecessedBg
+				track.BackgroundTransparency = Theme.RecessedAlpha
+				trackStroke.Color = Theme.RecessedBorder
+				valText.TextColor3 = Theme.TextActive
+			end
+		end)
 
 		local function formatValue(v)
 			if type(customFormat) == "function" then
@@ -2075,8 +2323,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 3,
 		})
 
+		local ddLabel = nil
 		if hasLabel then
-			Utilities.Create("TextLabel", {
+			ddLabel = Utilities.Create("TextLabel", {
 				Parent = holder,
 				Size = UDim2.new(1, 0, 0, 14),
 				Position = UDim2.fromOffset(0, 0),
@@ -2097,6 +2346,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Size = UDim2.new(1, 0, 0, ddHeight),
 			Position = UDim2.fromOffset(0, hasLabel and 16 or 0),
 			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = Theme.RecessedAlpha,
 			BorderSizePixel = 0,
 			ZIndex = 4,
 		})
@@ -2126,7 +2376,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		})
 		Utilities.ApplyPinkGradient(arrowBtn, true)
 
-		local barColorClosed = Color3.fromRGB(12, 10, 20)
 		local arrowBars = {}
 		local barStartY = math.floor((ddHeight - 7) / 2)
 		for barIndex = 0, 2 do
@@ -2135,7 +2384,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				AnchorPoint = Vector2.new(0.5, 0),
 				Size = UDim2.fromOffset(10, 1),
 				Position = UDim2.new(0.5, 0, 0, barStartY + barIndex * 3),
-				BackgroundColor3 = barColorClosed,
+				BackgroundColor3 = Theme.DropdownBarClosed,
 				BorderSizePixel = 0,
 				ZIndex = 7,
 			})
@@ -2145,7 +2394,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local boxHovered = false
 		local isOpen = false
 		local function syncDropdownStateVisual()
-			local barColor = isOpen and Theme.TextActive or barColorClosed
+			local barColor = isOpen and Theme.TextActive or Theme.DropdownBarClosed
 			for _, bar in ipairs(arrowBars) do
 				bar.BackgroundColor3 = barColor
 			end
@@ -2167,12 +2416,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Parent = State.OverlayLayer,
 			Size = UDim2.fromOffset(180, 0),
 			BackgroundColor3 = Theme.GroupboxBg,
+			BackgroundTransparency = Theme.PopupAlpha,
 			BorderSizePixel = 0,
 			Visible = false,
 			ClipsDescendants = true,
 			ZIndex = 110,
 		})
-		Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
+		local ddPopupStroke = Utilities.ApplyBorder(popup, Theme.GroupboxBorder, 1)
 
 		local listScroll = Utilities.Create("ScrollingFrame", {
 			Parent = popup,
@@ -2221,6 +2471,23 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				btn.BackgroundColor3 = Theme.GroupboxBg
 			end
 		end
+
+		Utilities.OnThemeChanged(function()
+			if holder and holder.Parent then
+				if ddLabel then
+					ddLabel.TextColor3 = Theme.TextRegular
+				end
+				boxRow.BackgroundColor3 = Theme.RecessedBg
+				boxRow.BackgroundTransparency = Theme.RecessedAlpha
+				popup.BackgroundColor3 = Theme.GroupboxBg
+				popup.BackgroundTransparency = Theme.PopupAlpha
+				ddPopupStroke.Color = Theme.GroupboxBorder
+				listScroll.ScrollBarImageColor3 = Theme.Accent
+				syncDropdownStateVisual()
+				updateDisplayText()
+				refreshOptionStates()
+			end
+		end)
 
 		local dropdown = {}
 		dropdown.Frame = holder
@@ -2445,6 +2712,14 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 7,
 		})
 
+		Utilities.OnThemeChanged(function()
+			if btn and btn.Parent then
+				btn.BackgroundColor3 = Theme.RecessedBg
+				outerStroke.Color = Theme.RecessedBorder
+				btnLabel.TextColor3 = Theme.TextActive
+			end
+		end)
+
 		Utilities.Track(btn.MouseEnter:Connect(function()
 			Utilities.Tween(outerStroke, 0.1, { Color = Theme.HoverBorder })
 			grad.Color = ColorSequence.new({
@@ -2508,7 +2783,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 3,
 		})
 
-		Utilities.Create("TextLabel", {
+		local cpRowLbl = Utilities.Create("TextLabel", {
 			Parent = row,
 			Size = UDim2.new(1, -30, 1, 0),
 			BackgroundTransparency = 1,
@@ -2519,6 +2794,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Text = opts.Text or "Color",
 			ZIndex = 3,
 		})
+
+		Utilities.OnThemeChanged(function()
+			if row and row.Parent then
+				cpRowLbl.TextColor3 = Theme.TextRegular
+			end
+		end)
 
 		local swatch = Widgets.CreateColorSwatch(
 			row,
@@ -2564,7 +2845,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 3,
 		})
 
-		Utilities.Create("TextLabel", {
+		local kbRowLbl = Utilities.Create("TextLabel", {
 			Parent = row,
 			Size = UDim2.new(1, -46, 1, 0),
 			BackgroundTransparency = 1,
@@ -2575,6 +2856,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Text = opts.Text or "Keybind",
 			ZIndex = 3,
 		})
+
+		Utilities.OnThemeChanged(function()
+			if row and row.Parent then
+				kbRowLbl.TextColor3 = Theme.TextRegular
+			end
+		end)
 
 		local kb = Widgets.CreateKeybindBadge(row, opts.Default, opts.Callback, 5, opts.Mode)
 		kb.Button.AnchorPoint = Vector2.new(1, 0.5)
@@ -2613,8 +2900,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 3,
 		})
 
+		local tbLbl = nil
 		if hasLabel then
-			Utilities.Create("TextLabel", {
+			tbLbl = Utilities.Create("TextLabel", {
 				Parent = holder,
 				Size = UDim2.new(1, 0, 0, 14),
 				BackgroundTransparency = 1,
@@ -2632,6 +2920,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Size = UDim2.new(1, 0, 0, 20),
 			Position = UDim2.fromOffset(0, hasLabel and 16 or 0),
 			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = Theme.RecessedAlpha,
 			BorderSizePixel = 0,
 			Font = Theme.FontRegular,
 			TextSize = 12,
@@ -2644,6 +2933,19 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			ZIndex = 4,
 		})
 		local tbStroke = Utilities.ApplyBorder(inputBox, Theme.RecessedBorder, 1)
+
+		Utilities.OnThemeChanged(function()
+			if holder and holder.Parent then
+				if tbLbl then
+					tbLbl.TextColor3 = Theme.TextRegular
+				end
+				inputBox.BackgroundColor3 = Theme.RecessedBg
+				inputBox.BackgroundTransparency = Theme.RecessedAlpha
+				inputBox.TextColor3 = Theme.TextActive
+				inputBox.PlaceholderColor3 = Theme.TextInactive
+				tbStroke.Color = inputBox:IsFocused() and Theme.Accent or Theme.RecessedBorder
+			end
+		end)
 		Utilities.Create("UIPadding", {
 			Parent = inputBox,
 			PaddingLeft = UDim.new(0, 7),
@@ -2717,6 +3019,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Text = opts.Text or "",
 			ZIndex = 3,
 		})
+		if not opts.Color then
+			Utilities.OnThemeChanged(function()
+				if lbl and lbl.Parent then
+					lbl.TextColor3 = Theme.TextRegular
+				end
+			end)
+		end
 		local obj = {}
 		obj.Label = lbl
 		function obj:SetText(txt)
@@ -2745,12 +3054,14 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 		local listY = 0
 		local searchBox = nil
+		local searchStroke = nil
 		if searchable then
 			searchBox = Utilities.Create("TextBox", {
 				Parent = holder,
 				Size = UDim2.new(1, 0, 0, 20),
 				Position = UDim2.fromOffset(0, 0),
 				BackgroundColor3 = Theme.RecessedBg,
+				BackgroundTransparency = Theme.RecessedAlpha,
 				BorderSizePixel = 0,
 				Font = Theme.FontRegular,
 				TextSize = 11,
@@ -2762,7 +3073,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				ClearTextOnFocus = false,
 				ZIndex = 4,
 			})
-			local searchStroke = Utilities.ApplyBorder(searchBox, Theme.RecessedBorder, 1)
+			searchStroke = Utilities.ApplyBorder(searchBox, Theme.RecessedBorder, 1)
 			Utilities.Create("UIPadding", {
 				Parent = searchBox,
 				PaddingLeft = UDim.new(0, 7),
@@ -2792,6 +3103,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Size = UDim2.new(1, 0, 1, -listY),
 			Position = UDim2.fromOffset(0, listY),
 			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = Theme.RecessedAlpha,
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
 			ZIndex = 4,
@@ -2857,11 +3169,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					local isSelected = selectedItem == text
 					local baseColor = getItemColor(entry)
 
+					local useWinterGrad = isSelected and Theme.WinterFX == true
 					local btn = Utilities.Create("TextButton", {
 						Parent = scroll,
 						Size = UDim2.new(1, -4, 0, 18),
-						BackgroundColor3 = isSelected and Theme.Accent or Theme.RecessedBg,
-						BackgroundTransparency = isSelected and 0.78 or 1,
+						BackgroundColor3 = useWinterGrad and Color3.new(1, 1, 1) or (isSelected and Theme.Accent or Theme.RecessedBg),
+						BackgroundTransparency = isSelected and Theme.ListboxActiveAlpha or 1,
 						BorderSizePixel = 0,
 						AutoButtonColor = false,
 						Font = isSelected and Theme.FontSemibold or Theme.FontRegular,
@@ -2873,9 +3186,28 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						LayoutOrder = order,
 						ZIndex = 5,
 					})
+					if useWinterGrad then
+						Utilities.Create("UIGradient", {
+							Parent = btn,
+							Rotation = 0,
+							Color = ColorSequence.new({
+								ColorSequenceKeypoint.new(0.00, Theme.AccentTop),
+								ColorSequenceKeypoint.new(0.65, Theme.Accent),
+								ColorSequenceKeypoint.new(1.00, Theme.AccentHighlight),
+							}),
+						})
+					end
 					table.insert(rowControls, btn)
 
-					Utilities.Track(btn.MouseEnter:Connect(function()
+					Utilities.OnThemeChanged(function()
+			if btn and btn.Parent then
+				btn.BackgroundColor3 = Theme.RecessedBg
+				outerStroke.Color = Theme.RecessedBorder
+				btnLabel.TextColor3 = Theme.TextActive
+			end
+		end)
+
+		Utilities.Track(btn.MouseEnter:Connect(function()
 						if selectedItem ~= text then
 							btn.BackgroundColor3 = Theme.HeaderTop
 							btn.BackgroundTransparency = 0.55
@@ -2903,6 +3235,25 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			items = newItems or {}
 			renderList()
 		end
+
+		Utilities.OnThemeChanged(function()
+			if holder and holder.Parent then
+				if searchBox then
+					searchBox.BackgroundColor3 = Theme.RecessedBg
+					searchBox.BackgroundTransparency = Theme.RecessedAlpha
+					searchBox.TextColor3 = Theme.TextActive
+					searchBox.PlaceholderColor3 = Theme.TextInactive
+					if searchStroke then
+						searchStroke.Color = searchBox:IsFocused() and Theme.Accent or Theme.RecessedBorder
+					end
+				end
+				listFrame.BackgroundColor3 = Theme.RecessedBg
+				listFrame.BackgroundTransparency = Theme.RecessedAlpha
+				listStroke.Color = Theme.RecessedBorder
+				scroll.ScrollBarImageColor3 = Theme.Accent
+				renderList()
+			end
+		end)
 
 		function listbox:AddItem(item)
 			table.insert(items, item)
@@ -2967,11 +3318,20 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			Parent = container,
 			Size = UDim2.new(1, 0, 0, opts.Height or 280),
 			BackgroundColor3 = Theme.RecessedBg,
+			BackgroundTransparency = Theme.PreviewAlpha,
 			BorderSizePixel = 0,
 			ClipsDescendants = true,
 			ZIndex = 4,
 		})
-		Utilities.ApplyBorder(canvas, Theme.GroupboxBorder, 1)
+		local canvasStroke = Utilities.ApplyBorder(canvas, Theme.GroupboxBorder, 1)
+
+		Utilities.OnThemeChanged(function()
+			if canvas and canvas.Parent then
+				canvas.BackgroundColor3 = Theme.RecessedBg
+				canvas.BackgroundTransparency = Theme.PreviewAlpha
+				canvasStroke.Color = Theme.GroupboxBorder
+			end
+		end)
 
 		local viewport = Utilities.Create("ViewportFrame", {
 			Parent = canvas,
@@ -4520,6 +4880,78 @@ function WindowModule.Create(opts)
 	})
 	State.ScreenGui = screenGui
 
+	local snowBackdrop = Utilities.Create("Frame", {
+		Parent = screenGui,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		ClipsDescendants = true,
+		Visible = false,
+		ZIndex = 0,
+	})
+
+	local snowParticles = {}
+	local snowBuilt = false
+	local function ensureSnowParticles()
+		if snowBuilt then
+			return
+		end
+		snowBuilt = true
+		local rng = Random.new(20251225)
+		for i = 1, 320 do
+			local sz = rng:NextInteger(2, 6)
+			local isFrost = (i % 3 == 0)
+			local opacity = rng:NextNumber(0.35, 0.90)
+			local pf = Utilities.Create("Frame", {
+				Parent = snowBackdrop,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(rng:NextNumber(0, 1), rng:NextNumber(0, 1)),
+				Size = UDim2.fromOffset(sz, sz),
+				BackgroundColor3 = isFrost and Color3.fromHex("E0F7FA") or Color3.fromHex("FFFFFF"),
+				BackgroundTransparency = 1 - opacity,
+				BorderSizePixel = 0,
+				ZIndex = 0,
+			})
+			Utilities.Create("UICorner", {
+				Parent = pf,
+				CornerRadius = UDim.new(1, 0),
+			})
+			local vy = rng:NextNumber(0.055, 0.165) * (0.6 + sz * 0.12)
+			table.insert(snowParticles, {
+				frame = pf,
+				x = rng:NextNumber(0, 1),
+				y = rng:NextNumber(0, 1),
+				vx = vy * math.tan(math.rad(15)),
+				vy = vy,
+				phase = rng:NextNumber(0, math.pi * 2),
+				amp = rng:NextNumber(0.004, 0.015),
+				freq = rng:NextNumber(0.8, 2.0),
+			})
+		end
+	end
+
+	local managedBlur = nil
+	local manageBlur = opts.ManageBlur ~= false
+	local function syncStandaloneBlur()
+		if not manageBlur then
+			return
+		end
+		local wantBlur = State.Visible == true and Theme.WinterFX == true
+		if wantBlur then
+			if not managedBlur or not managedBlur.Parent then
+				managedBlur = Utilities.Create("BlurEffect", {
+					Parent = Services.Lighting,
+					Size = 24,
+					Enabled = true,
+				})
+			else
+				managedBlur.Size = 24
+				managedBlur.Enabled = true
+			end
+		elseif managedBlur and managedBlur.Parent then
+			managedBlur.Enabled = false
+		end
+	end
+
 	local overlayLayer = Utilities.Create("Frame", {
 		Parent = screenGui,
 		Size = UDim2.fromScale(1, 1),
@@ -4564,6 +4996,28 @@ function WindowModule.Create(opts)
 		ZIndex = 1,
 	})
 
+	local glowOuter = Utilities.Create("Frame", {
+		Parent = borderFrame,
+		Position = UDim2.fromOffset(-6, -6),
+		Size = UDim2.new(1, 12, 1, 12),
+		BackgroundTransparency = 1,
+		Visible = Theme.WinterFX == true,
+		ZIndex = 0,
+	})
+	local glowOuterStroke = Utilities.ApplyBorder(glowOuter, Theme.Accent, 8)
+	glowOuterStroke.Transparency = 0.82
+
+	local glowInner = Utilities.Create("Frame", {
+		Parent = borderFrame,
+		Position = UDim2.fromOffset(-2, -2),
+		Size = UDim2.new(1, 4, 1, 4),
+		BackgroundTransparency = 1,
+		Visible = Theme.WinterFX == true,
+		ZIndex = 0,
+	})
+	local glowInnerStroke = Utilities.ApplyBorder(glowInner, Theme.Accent, 4)
+	glowInnerStroke.Transparency = 0.52
+
 	local borderGradient = Utilities.Create("UIGradient", {
 		Parent = borderFrame,
 		Rotation = 0,
@@ -4581,19 +5035,169 @@ function WindowModule.Create(opts)
 		Position = UDim2.fromOffset(borderPad, borderPad),
 		Size = UDim2.fromOffset(width, height),
 		BackgroundColor3 = Theme.WindowBase,
+		BackgroundTransparency = Theme.WindowAlpha,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 		ZIndex = 2,
 	})
 
+	local frostOverlay = Utilities.Create("Frame", {
+		Parent = mainWindow,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.90,
+		BorderSizePixel = 0,
+		Visible = Theme.WinterFX == true,
+		ZIndex = 2,
+	})
+	Utilities.Create("UIGradient", {
+		Parent = frostOverlay,
+		Rotation = 115,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.00, Color3.fromHex("E0F7FA")),
+			ColorSequenceKeypoint.new(0.45, Color3.fromHex("48CAE4")),
+			ColorSequenceKeypoint.new(1.00, Color3.fromHex("00E5FF")),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0.00, 0.20),
+			NumberSequenceKeypoint.new(0.50, 0.72),
+			NumberSequenceKeypoint.new(1.00, 0.35),
+		}),
+	})
+	local frostInnerRim = Utilities.ApplyBorder(frostOverlay, Color3.fromHex("E0F7FA"), 1)
+	frostInnerRim.Transparency = 0.62
+
+	local grainRng = Random.new(19022026)
+	for _ = 1, 48 do
+		Utilities.Create("Frame", {
+			Parent = frostOverlay,
+			Position = UDim2.fromScale(grainRng:NextNumber(0.01, 0.99), grainRng:NextNumber(0.01, 0.99)),
+			Size = UDim2.fromOffset(grainRng:NextInteger(1, 2), grainRng:NextInteger(1, 2)),
+			BackgroundColor3 = Color3.fromHex("FFFFFF"),
+			BackgroundTransparency = grainRng:NextNumber(0.92, 0.965),
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		})
+	end
+
+	local winterTrim = Utilities.Create("Frame", {
+		Parent = mainWindow,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Visible = Theme.WinterFX == true,
+		ZIndex = 9,
+	})
+
+	local topFrostCap = Utilities.Create("Frame", {
+		Parent = winterTrim,
+		Size = UDim2.new(1, 0, 0, 2),
+		BackgroundColor3 = Color3.fromHex("E0F7FA"),
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
+		ZIndex = 9,
+	})
+	Utilities.Create("UIGradient", {
+		Parent = topFrostCap,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0.00, Color3.fromHex("FFFFFF")),
+			ColorSequenceKeypoint.new(0.50, Color3.fromHex("E0F7FA")),
+			ColorSequenceKeypoint.new(1.00, Color3.fromHex("90E0EF")),
+		}),
+	})
+
+	local icicleRng = Random.new(77412)
+	local icicleX = 6
+	while icicleX < width - 8 do
+		local icW = icicleRng:NextInteger(3, 6)
+		local icH = icicleRng:NextInteger(4, 12)
+		local icBase = Utilities.Create("Frame", {
+			Parent = winterTrim,
+			Position = UDim2.fromOffset(icicleX, 1),
+			Size = UDim2.fromOffset(icW, math.max(3, math.floor(icH * 0.6))),
+			BackgroundColor3 = Color3.fromHex("E0F7FA"),
+			BackgroundTransparency = 0.22,
+			BorderSizePixel = 0,
+			ZIndex = 9,
+		})
+		Utilities.Create("UIGradient", {
+			Parent = icBase,
+			Rotation = 90,
+			Color = ColorSequence.new(Color3.fromHex("FFFFFF"), Color3.fromHex("90E0EF")),
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0.00, 0.12),
+				NumberSequenceKeypoint.new(1.00, 0.85),
+			}),
+		})
+		local tipW = math.max(1, math.floor(icW * 0.45))
+		local icTip = Utilities.Create("Frame", {
+			Parent = winterTrim,
+			Position = UDim2.fromOffset(icicleX + math.floor((icW - tipW) * 0.5), 1 + math.floor(icH * 0.45)),
+			Size = UDim2.fromOffset(tipW, math.max(2, math.ceil(icH * 0.55))),
+			BackgroundColor3 = Color3.fromHex("90E0EF"),
+			BackgroundTransparency = 0.30,
+			BorderSizePixel = 0,
+			ZIndex = 9,
+		})
+		Utilities.Create("UIGradient", {
+			Parent = icTip,
+			Rotation = 90,
+			Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0.00, 0.25),
+				NumberSequenceKeypoint.new(1.00, 0.96),
+			}),
+		})
+		icicleX = icicleX + icW + icicleRng:NextInteger(2, 7)
+	end
+
+	local function createCornerSnowflake(anchor, pos, sizePx)
+		local stamp = Utilities.Create("Frame", {
+			Parent = winterTrim,
+			AnchorPoint = anchor,
+			Position = pos,
+			Size = UDim2.fromOffset(sizePx, sizePx),
+			BackgroundTransparency = 1,
+			ZIndex = 9,
+		})
+		for _, rot in ipairs({ 0, 60, 120 }) do
+			Utilities.Create("Frame", {
+				Parent = stamp,
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(0.5, 0.5),
+				Size = UDim2.fromOffset(sizePx, 1),
+				Rotation = rot,
+				BackgroundColor3 = Color3.fromHex("E0F7FA"),
+				BackgroundTransparency = 0.28,
+				BorderSizePixel = 0,
+				ZIndex = 9,
+			})
+		end
+		Utilities.Create("Frame", {
+			Parent = stamp,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(4, 4),
+			Rotation = 45,
+			BackgroundColor3 = Color3.fromHex("FFFFFF"),
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0,
+			ZIndex = 10,
+		})
+	end
+
+	createCornerSnowflake(Vector2.new(0, 0), UDim2.fromOffset(4, 4), 14)
+	createCornerSnowflake(Vector2.new(1, 0), UDim2.new(1, -4, 0, 4), 14)
+	createCornerSnowflake(Vector2.new(0, 1), UDim2.new(0, 4, 1, -4), 14)
+	createCornerSnowflake(Vector2.new(1, 1), UDim2.new(1, -4, 1, -4), 14)
+
 	local header = Utilities.Create("Frame", {
 		Parent = mainWindow,
 		Size = UDim2.new(1, 0, 0, Theme.HeaderHeight),
 		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = Theme.HeaderAlpha,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	})
-	Utilities.Create("UIGradient", {
+	local headerGrad = Utilities.Create("UIGradient", {
 		Parent = header,
 		Rotation = 90,
 		Color = ColorSequence.new({
@@ -4601,7 +5205,7 @@ function WindowModule.Create(opts)
 			ColorSequenceKeypoint.new(1, Theme.HeaderBottom),
 		}),
 	})
-	Utilities.Create("Frame", {
+	local headerDivider = Utilities.Create("Frame", {
 		Parent = header,
 		Size = UDim2.new(1, 0, 0, 1),
 		Position = UDim2.new(0, 0, 1, -1),
@@ -4620,9 +5224,25 @@ function WindowModule.Create(opts)
 		ZIndex = 4,
 	})
 
+	local logoGlowImg = nil
+	local logoMainImg = nil
+	local logoTextCyan, logoTextAccent, logoTextWhite = nil, nil, nil
 	local logoAsset = Utilities.LoadRemoteImage(opts.LogoImage, "fatality_catalyst_logo.png")
 	if logoAsset then
-		Utilities.Create("ImageLabel", {
+		logoGlowImg = Utilities.Create("ImageLabel", {
+			Parent = logoHolder,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(128, 128),
+			BackgroundTransparency = 1,
+			Image = logoAsset,
+			ImageColor3 = Theme.Accent,
+			ImageTransparency = 0.62,
+			ScaleType = Enum.ScaleType.Fit,
+			Visible = Theme.WinterFX == true,
+			ZIndex = 5,
+		})
+		logoMainImg = Utilities.Create("ImageLabel", {
 			Parent = logoHolder,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
@@ -4647,9 +5267,9 @@ function WindowModule.Create(opts)
 				ZIndex = z,
 			})
 		end
-		createLogoLayer(Theme.GlitchCyan, -2, 4)
-		createLogoLayer(Theme.Accent, 2, 5)
-		createLogoLayer(Theme.TextActive, 0, 6)
+		logoTextCyan = createLogoLayer(Theme.GlitchCyan, -2, 4)
+		logoTextAccent = createLogoLayer(Theme.Accent, 2, 5)
+		logoTextWhite = createLogoLayer(Theme.TextActive, 0, 6)
 	end
 
 	local tabContainer = Utilities.Create("Frame", {
@@ -4704,6 +5324,11 @@ function WindowModule.Create(opts)
 			ClipsDescendants = true,
 			ZIndex = 2,
 		})
+		Utilities.OnThemeChanged(function()
+			if scroll and scroll.Parent then
+				scroll.ScrollBarImageColor3 = Theme.Accent
+			end
+		end)
 		local layout = Utilities.Create("UIListLayout", {
 			Parent = scroll,
 			SortOrder = Enum.SortOrder.LayoutOrder,
@@ -4802,7 +5427,7 @@ function WindowModule.Create(opts)
 	})
 	local confirmOuterStroke = Utilities.ApplyBorder(confirmRow, Theme.RecessedBorder, 1)
 
-	Utilities.Create("Frame", {
+	local confirmDivider = Utilities.Create("Frame", {
 		Parent = confirmRow,
 		Position = UDim2.fromOffset(57, 0),
 		Size = UDim2.fromOffset(1, 20),
@@ -4829,7 +5454,7 @@ function WindowModule.Create(opts)
 			ZIndex = 5,
 		})
 		local grad = Utilities.ApplyPinkGradient(halfFill, true)
-		Utilities.Create("TextLabel", {
+		local halfLbl = Utilities.Create("TextLabel", {
 			Parent = halfBtn,
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
@@ -4839,6 +5464,11 @@ function WindowModule.Create(opts)
 			Text = textStr,
 			ZIndex = 7,
 		})
+		Utilities.OnThemeChanged(function()
+			if halfBtn and halfBtn.Parent then
+				halfLbl.TextColor3 = Theme.TextActive
+			end
+		end)
 		Utilities.Track(halfBtn.MouseEnter:Connect(function()
 			Utilities.Tween(confirmOuterStroke, 0.1, { Color = Theme.RecessedBorderHover })
 			grad.Color = ColorSequence.new({
@@ -5050,7 +5680,7 @@ function WindowModule.Create(opts)
 			ZIndex = 5,
 		})
 
-		local underline = Utilities.Create("Frame", {
+	local underline = Utilities.Create("Frame", {
 			Parent = tabBtn,
 			AnchorPoint = Vector2.new(0.5, 0),
 			Position = UDim2.new(0.5, 0, 0.5, 10),
@@ -5059,6 +5689,18 @@ function WindowModule.Create(opts)
 			BorderSizePixel = 0,
 			Visible = false,
 			ZIndex = 6,
+		})
+
+		local underlineGlow = Utilities.Create("Frame", {
+			Parent = underline,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.new(1, 6, 0, 6),
+			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = 0.72,
+			BorderSizePixel = 0,
+			Visible = Theme.WinterFX == true,
+			ZIndex = 5,
 		})
 
 		local tabPage = Utilities.Create("Frame", {
@@ -5073,11 +5715,12 @@ function WindowModule.Create(opts)
 			Parent = tabPage,
 			Size = UDim2.new(1, 0, 0, Theme.SubTabHeight),
 			BackgroundColor3 = Theme.SubTabBg,
+			BackgroundTransparency = Theme.SubTabAlpha,
 			BorderSizePixel = 0,
 			Visible = true,
 			ZIndex = 3,
 		})
-		Utilities.Create("Frame", {
+		local subTabDivider = Utilities.Create("Frame", {
 			Parent = subTabBar,
 			Size = UDim2.new(1, 0, 0, 1),
 			Position = UDim2.new(0, 0, 1, -1),
@@ -5132,6 +5775,18 @@ function WindowModule.Create(opts)
 			updateTabAppearance(active)
 		end
 
+		Utilities.OnThemeChanged(function()
+			if tabBtn and tabBtn.Parent then
+				underline.BackgroundColor3 = Theme.Accent
+				underlineGlow.BackgroundColor3 = Theme.Accent
+				underlineGlow.Visible = Theme.WinterFX == true
+				subTabBar.BackgroundColor3 = Theme.SubTabBg
+				subTabBar.BackgroundTransparency = Theme.SubTabAlpha
+				subTabDivider.BackgroundColor3 = Theme.GroupboxBorder
+				updateTabAppearance(windowObj.ActiveTab == tabObj)
+			end
+		end)
+
 		Utilities.Track(tabBtn.MouseEnter:Connect(function()
 			tabObj.Hovered = true
 			updateTabAppearance(windowObj.ActiveTab == tabObj)
@@ -5155,10 +5810,18 @@ function WindowModule.Create(opts)
 				Position = UDim2.fromOffset(Theme.OuterPadding, Theme.OuterPadding),
 				Size = UDim2.fromOffset(barWidth, Theme.WeaponBarHeight),
 				BackgroundColor3 = Theme.GroupboxBg,
+				BackgroundTransparency = Theme.GroupboxAlpha,
 				BorderSizePixel = 0,
 				ZIndex = 4,
 			})
-			Utilities.ApplyBorder(barFrame, Theme.GroupboxBorder, 1)
+			local barStroke = Utilities.ApplyBorder(barFrame, Theme.GroupboxBorder, 1)
+			Utilities.OnThemeChanged(function()
+				if barFrame and barFrame.Parent then
+					barFrame.BackgroundColor3 = Theme.GroupboxBg
+					barFrame.BackgroundTransparency = Theme.GroupboxAlpha
+					barStroke.Color = Theme.GroupboxBorder
+				end
+			end)
 
 			targetColumns[1].Visible = false
 			targetColumns[2].Visible = false
@@ -5284,7 +5947,7 @@ function WindowModule.Create(opts)
 				slotObj.Hovered = false
 
 				local function updateSlotVisual(active)
-					local col = active and Theme.TextActive or (slotObj.Hovered and Color3.fromHex("D4CEF0") or Theme.TextInactive)
+					local col = active and Theme.TextActive or (slotObj.Hovered and Theme.WeaponHoverText or Theme.TextInactive)
 					local showGlow = (not active) and slotObj.Hovered
 					local bgTrans = showGlow and 0.25 or 1
 					if glyphLabel then
@@ -5299,8 +5962,15 @@ function WindowModule.Create(opts)
 						slotBg.Visible = true
 						Utilities.Tween(slotBg, 0.12, { BackgroundTransparency = bgTrans })
 					end
+					activeLine.BackgroundColor3 = Theme.Accent
 					activeLine.Visible = active
 				end
+
+				Utilities.OnThemeChanged(function()
+					if slotBtn and slotBtn.Parent then
+						updateSlotVisual(weaponBarObj.ActiveSlot == slotObj)
+					end
+				end)
 
 				function slotObj.SetActive(active)
 					wCol1.Visible = active
@@ -5417,8 +6087,15 @@ function WindowModule.Create(opts)
 			local function updateSubAppearance(active)
 				local col = active and Theme.TextActive or (subObj.Hovered and Theme.Accent or Theme.TextInactive)
 				Utilities.Tween(subBtn, 0.12, { TextColor3 = col })
+				subUnderline.BackgroundColor3 = Theme.Accent
 				subUnderline.Visible = active
 			end
+
+			Utilities.OnThemeChanged(function()
+				if subBtn and subBtn.Parent then
+					updateSubAppearance(tabObj.ActiveSubTab == subObj)
+				end
+			end)
 
 			function subObj:SetActive(active)
 				subPage.Visible = active
@@ -5485,10 +6162,78 @@ function WindowModule.Create(opts)
 		windowObj.ActiveTab = targetTab
 	end
 
+	local function applyWindowChromeTheme()
+		local bp = Theme.BorderThickness
+		borderFrame.Size = UDim2.fromOffset(width + bp * 2, height + bp * 2)
+		mainWindow.Position = UDim2.fromOffset(bp, bp)
+		mainWindow.BackgroundColor3 = Theme.WindowBase
+		mainWindow.BackgroundTransparency = Theme.WindowAlpha
+		header.BackgroundTransparency = Theme.HeaderAlpha
+		headerDivider.BackgroundColor3 = Theme.GroupboxBorder
+		headerGrad.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.HeaderTop),
+			ColorSequenceKeypoint.new(1, Theme.HeaderBottom),
+		})
+		if Theme.WinterFX == true then
+			borderGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Theme.Accent),
+				ColorSequenceKeypoint.new(0.25, Theme.AccentHighlight),
+				ColorSequenceKeypoint.new(0.50, Theme.AccentTop),
+				ColorSequenceKeypoint.new(0.75, Theme.TextInactive),
+				ColorSequenceKeypoint.new(1.00, Theme.Accent),
+			})
+			ensureSnowParticles()
+		else
+			borderGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Theme.Accent),
+				ColorSequenceKeypoint.new(0.25, Theme.GroupboxBorder),
+				ColorSequenceKeypoint.new(0.50, Theme.WindowBase),
+				ColorSequenceKeypoint.new(0.75, Theme.AccentTop),
+				ColorSequenceKeypoint.new(1.00, Theme.Accent),
+			})
+		end
+		glowOuterStroke.Color = Theme.Accent
+		glowInnerStroke.Color = Theme.Accent
+		glowOuter.Visible = Theme.WinterFX == true
+		glowInner.Visible = Theme.WinterFX == true
+		frostOverlay.Visible = Theme.WinterFX == true
+		winterTrim.Visible = Theme.WinterFX == true
+		snowBackdrop.Visible = Theme.WinterFX == true and State.Visible == true
+		if logoGlowImg then
+			logoGlowImg.ImageColor3 = Theme.Accent
+			logoGlowImg.Visible = Theme.WinterFX == true
+		end
+		if logoTextCyan then
+			logoTextCyan.TextColor3 = Theme.GlitchCyan
+			logoTextAccent.TextColor3 = Theme.Accent
+			logoTextWhite.TextColor3 = Theme.TextActive
+		end
+		confirmRow.BackgroundColor3 = Theme.RecessedBg
+		confirmOuterStroke.Color = Theme.RecessedBorder
+		confirmDivider.BackgroundColor3 = Theme.RecessedBorder
+		syncStandaloneBlur()
+	end
+
+	Utilities.OnThemeChanged(applyWindowChromeTheme)
+
+	function windowObj:SetTheme(themeName)
+		Utilities.ApplyThemePreset(themeName)
+	end
+
+	function windowObj:GetTheme()
+		return State.ActiveTheme
+	end
+
+	if opts.DefaultTheme and opts.DefaultTheme ~= "Default" then
+		windowObj:SetTheme(opts.DefaultTheme)
+	end
+
 	function windowObj:SetVisible(state)
 		State.Visible = state == true
 		borderFrame.Visible = State.Visible
+		snowBackdrop.Visible = State.Visible and Theme.WinterFX == true
 		screenGui.Enabled = State.Visible
+		syncStandaloneBlur()
 		if not State.Visible then
 			Widgets.ClosePopups()
 		end
@@ -5507,6 +6252,10 @@ function WindowModule.Create(opts)
 		table.clear(State.Flags)
 		table.clear(State.Keybinds)
 		table.clear(State.Swatches)
+		table.clear(State.ThemeListeners)
+		if managedBlur and managedBlur.Parent then
+			managedBlur:Destroy()
+		end
 		if screenGui then
 			screenGui:Destroy()
 		end
@@ -5618,9 +6367,20 @@ function WindowModule.Create(opts)
 		end
 	end))
 
+	local snowElapsed = 0
 	Utilities.Track(Services.RunService.RenderStepped:Connect(function(dt)
 		if borderFrame.Visible then
 			borderGradient.Rotation = (borderGradient.Rotation + dt * 55) % 360
+		end
+		if Theme.WinterFX == true and State.Visible == true and snowBackdrop.Visible then
+			snowElapsed = snowElapsed + dt
+			for i = 1, #snowParticles do
+				local p = snowParticles[i]
+				p.x = (p.x + p.vx * dt) % 1
+				p.y = (p.y + p.vy * dt) % 1
+				local drawX = (p.x + math.sin(snowElapsed * p.freq + p.phase) * p.amp) % 1
+				p.frame.Position = UDim2.fromScale(drawX, p.y)
+			end
 		end
 		for _, sw in ipairs(State.Swatches) do
 			sw.StepRainbow(dt)
@@ -5632,6 +6392,7 @@ end
 
 local API = {
 	Theme = Theme,
+	Themes = { "Default", "Winter" },
 	Flags = State.Flags,
 	Utilities = {
 		Create = Utilities.Create,
@@ -5640,8 +6401,17 @@ local API = {
 		GetGuiParent = Utilities.GetGuiParent,
 		ApplyBorder = Utilities.ApplyBorder,
 		ApplyPinkGradient = Utilities.ApplyPinkGradient,
+		OnThemeChanged = Utilities.OnThemeChanged,
 	},
 }
+
+function API.SetTheme(themeName)
+	Utilities.ApplyThemePreset(themeName)
+end
+
+function API.GetTheme()
+	return State.ActiveTheme
+end
 
 function API.CreateWindow(opts)
 	return WindowModule.Create(opts)
