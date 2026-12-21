@@ -3835,27 +3835,29 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if type(camSettings.DefaultAnimationId) == "string" and camSettings.DefaultAnimationId ~= "" then
 				return camSettings.DefaultAnimationId
 			end
-			local animateScript = sourceModel:FindFirstChild("Animate")
-			if animateScript then
-				local idleFolder = animateScript:FindFirstChild("idle")
-				if idleFolder then
-					local anim = idleFolder:FindFirstChild("Animation1") or idleFolder:FindFirstChildWhichIsA("Animation")
-					if anim and anim.AnimationId ~= "" then
-						return anim.AnimationId
+			if not (modelOpts and modelOpts.IdleOnly == true) then
+				local animateScript = sourceModel:FindFirstChild("Animate")
+				if animateScript then
+					local idleFolder = animateScript:FindFirstChild("idle")
+					if idleFolder then
+						local anim = idleFolder:FindFirstChild("Animation1") or idleFolder:FindFirstChildWhichIsA("Animation")
+						if anim and anim.AnimationId ~= "" then
+							return anim.AnimationId
+						end
 					end
 				end
-			end
-			local srcHum = sourceModel:FindFirstChildOfClass("Humanoid")
-			if srcHum then
-				local srcAnimator = srcHum:FindFirstChildOfClass("Animator")
-				if srcAnimator then
-					local okTracks, tracks = pcall(function()
-						return srcAnimator:GetPlayingAnimationTracks()
-					end)
-					if okTracks and type(tracks) == "table" then
-						for _, tr in ipairs(tracks) do
-							if tr.Animation and tr.Animation.AnimationId ~= "" then
-								return tr.Animation.AnimationId
+				local srcHum = sourceModel:FindFirstChildOfClass("Humanoid")
+				if srcHum then
+					local srcAnimator = srcHum:FindFirstChildOfClass("Animator")
+					if srcAnimator then
+						local okTracks, tracks = pcall(function()
+							return srcAnimator:GetPlayingAnimationTracks()
+						end)
+						if okTracks and type(tracks) == "table" then
+							for _, tr in ipairs(tracks) do
+								if tr.Animation and tr.Animation.AnimationId ~= "" then
+									return tr.Animation.AnimationId
+								end
 							end
 						end
 					end
@@ -4079,11 +4081,24 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			cloned.PrimaryPart = cloned.PrimaryPart or rootPart
 			cloned:PivotTo(CFrame.new(0, 0, 0))
 
-			if modelOpts.StaticPose == true then
+			local animHum = cloned:FindFirstChildOfClass("Humanoid")
+			local isR15Rig = not animHum or animHum.RigType == Enum.HumanoidRigType.R15
+			local pitchNeutralJoints = {
+				Root = true,
+				Waist = true,
+				Neck = true,
+				RightShoulder = true,
+				LeftShoulder = true,
+			}
+			if modelOpts.StaticPose == true or modelOpts.IdleOnly == true then
 				local byPart0 = {}
 				for _, m in ipairs(cloned:GetDescendants()) do
 					if m:IsA("Motor6D") and m.Part0 and m.Part1 then
 						m.Transform = CFrame.new()
+						if isR15Rig and pitchNeutralJoints[m.Name] then
+							m.C0 = CFrame.new(m.C0.Position)
+							m.C1 = CFrame.new(m.C1.Position)
+						end
 						if not byPart0[m.Part0] then
 							byPart0[m.Part0] = {}
 						end
@@ -4108,10 +4123,14 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						end
 					end
 				end
-				for _, p in ipairs(cloned:GetDescendants()) do
-					if p:IsA("BasePart") then
-						p.Anchored = true
+				if modelOpts.StaticPose == true then
+					for _, p in ipairs(cloned:GetDescendants()) do
+						if p:IsA("BasePart") then
+							p.Anchored = true
+						end
 					end
+				else
+					rootPart.Anchored = true
 				end
 				for _, accInst in ipairs(cloned:GetChildren()) do
 					if accInst:IsA("Accessory") then
@@ -4209,10 +4228,20 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 								end
 							end
 						end
+						local anchorAccessory = modelOpts.StaticPose == true
 						for _, d in ipairs(accClone:GetDescendants()) do
 							if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
 								d:Destroy()
-							elseif d:IsA("BasePart") then
+							elseif d:IsA("Weld") or d:IsA("WeldConstraint") or d:IsA("Motor6D") then
+								local p0 = d.Part0
+								local p1 = d.Part1
+								if (p0 and not p0:IsDescendantOf(accClone) and p0 ~= accClone) or (p1 and not p1:IsDescendantOf(accClone) and p1 ~= accClone) then
+									d:Destroy()
+								end
+							end
+						end
+						for _, d in ipairs(accClone:GetDescendants()) do
+							if d:IsA("BasePart") then
 								local ln = string.lower(d.Name)
 								if string.find(ln, "hitbox", 1, true) or string.find(ln, "ring", 1, true) or string.find(ln, "shadow", 1, true) then
 									d.Transparency = 1
@@ -4220,8 +4249,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 									d.Transparency = 0
 								end
 								d.LocalTransparencyModifier = 0
-								d.Anchored = true
+								d.Anchored = anchorAccessory
 								d.CanCollide = false
+								d.Massless = true
 								d:SetAttribute("IsPreviewAccessory", true)
 								local sOrig = srcPartMap[d]
 								local sLimb = sOrig and resolveAttachedLimb(sOrig) or srcRoot
@@ -4231,13 +4261,21 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 								else
 									d.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(d.CFrame)
 								end
+								if not anchorAccessory and cLimb and cLimb:IsA("BasePart") then
+									Utilities.Create("WeldConstraint", {
+										Parent = d,
+										Part0 = cLimb,
+										Part1 = d,
+									})
+								end
 							end
 						end
 						if accClone:IsA("BasePart") then
 							accClone.Transparency = 0
 							accClone.LocalTransparencyModifier = 0
-							accClone.Anchored = true
+							accClone.Anchored = anchorAccessory
 							accClone.CanCollide = false
+							accClone.Massless = true
 							accClone:SetAttribute("IsPreviewAccessory", true)
 							local sLimb = resolveAttachedLimb(accChild)
 							local cLimb = (sLimb and cloned:FindFirstChild(sLimb.Name)) or rootPart
@@ -4245,6 +4283,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 								accClone.CFrame = cLimb.CFrame * sLimb.CFrame:ToObjectSpace(accChild.CFrame)
 							else
 								accClone.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(accClone.CFrame)
+							end
+							if not anchorAccessory and cLimb and cLimb:IsA("BasePart") then
+								Utilities.Create("WeldConstraint", {
+									Parent = accClone,
+									Part0 = cLimb,
+									Part1 = accClone,
+								})
 							end
 						end
 						accClone.Parent = cloned
@@ -4256,6 +4301,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if hum then
 				hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 				hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+				hum.AutoRotate = false
 			end
 
 			cloned.Parent = worldModel
@@ -4320,7 +4366,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					if myToken ~= loadToken or not char.Parent then
 						return
 					end
-					local res = preview:SetModel(char, { KeepLocalBinding = true })
+					local res = preview:SetModel(char, { KeepLocalBinding = true, IdleOnly = true })
 					if not res then
 						applyFallbackUserModel()
 					end
