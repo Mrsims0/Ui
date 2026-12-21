@@ -5026,7 +5026,7 @@ function WindowModule.Create(opts)
 		BackgroundTransparency = 0.90,
 		BorderSizePixel = 0,
 		Visible = Theme.WinterFX == true,
-		ZIndex = 2,
+		ZIndex = 1,
 	})
 	Utilities.Create("UIGradient", {
 		Parent = frostOverlay,
@@ -5043,6 +5043,23 @@ function WindowModule.Create(opts)
 		}),
 	})
 
+	local headerBg = Utilities.Create("Frame", {
+		Parent = mainWindow,
+		Size = UDim2.new(1, 0, 0, Theme.HeaderHeight),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = Theme.HeaderAlpha,
+		BorderSizePixel = 0,
+		ZIndex = 1,
+	})
+	local headerGrad = Utilities.Create("UIGradient", {
+		Parent = headerBg,
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Theme.HeaderTop),
+			ColorSequenceKeypoint.new(1, Theme.HeaderBottom),
+		}),
+	})
+
 	local winterFrostImg = Utilities.Create("ImageLabel", {
 		Parent = mainWindow,
 		Position = UDim2.fromOffset(0, 0),
@@ -5051,9 +5068,9 @@ function WindowModule.Create(opts)
 		BorderSizePixel = 0,
 		Image = "",
 		ScaleType = Enum.ScaleType.Stretch,
-		ImageTransparency = 0.20,
+		ImageTransparency = 0.12,
 		Visible = false,
-		ZIndex = 9,
+		ZIndex = 2,
 	})
 	local winterFrostRequested = false
 	local winterFrostLoaded = false
@@ -5082,18 +5099,9 @@ function WindowModule.Create(opts)
 	local header = Utilities.Create("Frame", {
 		Parent = mainWindow,
 		Size = UDim2.new(1, 0, 0, Theme.HeaderHeight),
-		BackgroundColor3 = Color3.new(1, 1, 1),
-		BackgroundTransparency = Theme.HeaderAlpha,
+		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		ZIndex = 3,
-	})
-	local headerGrad = Utilities.Create("UIGradient", {
-		Parent = header,
-		Rotation = 90,
-		Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Theme.HeaderTop),
-			ColorSequenceKeypoint.new(1, Theme.HeaderBottom),
-		}),
+		ZIndex = 4,
 	})
 	local headerDivider = Utilities.Create("Frame", {
 		Parent = header,
@@ -5182,7 +5190,7 @@ function WindowModule.Create(opts)
 		Size = UDim2.new(1, 0, 1, -Theme.HeaderHeight),
 		Position = UDim2.fromOffset(0, Theme.HeaderHeight),
 		BackgroundTransparency = 1,
-		ZIndex = 2,
+		ZIndex = 3,
 	})
 
 	local configHolder = Utilities.Create("Frame", {
@@ -6058,7 +6066,7 @@ function WindowModule.Create(opts)
 		mainWindow.Position = UDim2.fromOffset(bp, bp)
 		mainWindow.BackgroundColor3 = Theme.WindowBase
 		mainWindow.BackgroundTransparency = Theme.WindowAlpha
-		header.BackgroundTransparency = Theme.HeaderAlpha
+		headerBg.BackgroundTransparency = Theme.HeaderAlpha
 		headerDivider.BackgroundColor3 = Theme.GroupboxBorder
 		headerGrad.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Theme.HeaderTop),
