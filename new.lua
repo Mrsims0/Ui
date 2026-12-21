@@ -1,5 +1,6 @@
 local Services = {
 	Players = game:GetService("Players"),
+	Workspace = game:GetService("Workspace"),
 	UserInputService = game:GetService("UserInputService"),
 	RunService = game:GetService("RunService"),
 	TweenService = game:GetService("TweenService"),
@@ -1148,8 +1149,8 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 			stroke.Color = Theme.Accent
 		elseif badgeHovered then
 			badge.TextColor3 = Theme.TextActive
-			Utilities.Tween(badge, 0.1, { BackgroundColor3 = hoverBg })
-			Utilities.Tween(stroke, 0.1, { Color = Theme.HoverBorder })
+			Utilities.Tween(badge, 0.1, { BackgroundColor3 = normalBg })
+			Utilities.Tween(stroke, 0.1, { Color = Theme.Accent })
 		else
 			badge.TextColor3 = Theme.TextActive
 			Utilities.Tween(badge, 0.1, { BackgroundColor3 = normalBg })
@@ -1620,7 +1621,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local function updateVisual()
 			fill.Visible = enabled
 			local targetColor = enabled and Theme.TextActive or (hovered and Theme.TextActive or Theme.TextRegular)
-			local targetBorder = hovered and Theme.Accent or Theme.RecessedBorder
+			local targetBorder = (enabled or hovered) and Theme.Accent or Theme.RecessedBorder
 			Utilities.Tween(label, 0.1, { TextColor3 = targetColor })
 			Utilities.Tween(boxStroke, 0.1, { Color = targetBorder })
 		end
@@ -2217,7 +2218,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				local active = multi and (selected[item] == true) or (selected == item)
 				btn.TextColor3 = active and Theme.Accent or Theme.TextRegular
 				btn.Font = active and Theme.FontSemibold or Theme.FontRegular
-				btn.BackgroundColor3 = active and Theme.RecessedBg or Theme.GroupboxBg
+				btn.BackgroundColor3 = Theme.GroupboxBg
 			end
 		end
 
@@ -2261,12 +2262,15 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				rowButtons[item] = optBtn
 
 				Utilities.Track(optBtn.MouseEnter:Connect(function()
-					optBtn.BackgroundColor3 = Theme.HeaderTop
+					local active = multi and (selected[item] == true) or (selected == item)
+					if not active then
+						Utilities.Tween(optBtn, 0.08, { TextColor3 = Theme.TextActive })
+					end
 				end))
 
 				Utilities.Track(optBtn.MouseLeave:Connect(function()
 					local active = multi and (selected[item] == true) or (selected == item)
-					optBtn.BackgroundColor3 = active and Theme.RecessedBg or Theme.GroupboxBg
+					Utilities.Tween(optBtn, 0.08, { TextColor3 = active and Theme.Accent or Theme.TextRegular })
 				end))
 
 				Utilities.Track(optBtn.MouseButton1Click:Connect(function()
@@ -3280,7 +3284,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				}
 				for _, desc in ipairs(currentClone:GetDescendants()) do
 					if desc:IsA("BasePart") then
-						local inAccessory = desc:FindFirstAncestorOfClass("Accessory") ~= nil
+						local inAccessory = (desc:FindFirstAncestorOfClass("Accessory") ~= nil) or (desc:GetAttribute("IsPreviewAccessory") == true)
 						local lowerN = string.lower(desc.Name)
 						local isHiddenPart = lowerN == "humanoidrootpart" or string.find(lowerN, "hitbox", 1, true) ~= nil
 						chamBackup.Parts[desc] = {
@@ -3919,13 +3923,40 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if not currentClone then
 				return
 			end
-			local boxCF, boxSize = currentClone:GetBoundingBox()
+			local minV = Vector3.new(math.huge, math.huge, math.huge)
+			local maxV = Vector3.new(-math.huge, -math.huge, -math.huge)
+			local foundLimb = false
+			for _, part in ipairs(currentClone:GetDescendants()) do
+				if part:IsA("BasePart") and limbCheckSet[part.Name] then
+					foundLimb = true
+					local hx, hy, hz = part.Size.X * 0.5, part.Size.Y * 0.5, part.Size.Z * 0.5
+					local cf = part.CFrame
+					for sx = -1, 1, 2 do
+						for sy = -1, 1, 2 do
+							for sz = -1, 1, 2 do
+								local wp = cf:PointToWorldSpace(Vector3.new(sx * hx, sy * hy, sz * hz))
+								minV = Vector3.new(math.min(minV.X, wp.X), math.min(minV.Y, wp.Y), math.min(minV.Z, wp.Z))
+								maxV = Vector3.new(math.max(maxV.X, wp.X), math.max(maxV.Y, wp.Y), math.max(maxV.Z, wp.Z))
+							end
+						end
+					end
+				end
+			end
+			local boxPos, boxSize
+			if foundLimb then
+				boxPos = (minV + maxV) * 0.5
+				boxSize = maxV - minV
+			else
+				local boxCF, bSz = currentClone:GetBoundingBox()
+				boxPos = boxCF.Position
+				boxSize = bSz
+			end
 			local halfFov = math.rad(math.clamp(camSettings.FOV, 10, 110) * 0.5)
 			local tanHalf = math.tan(halfFov)
 			local heightDist = (boxSize.Y * 0.5) / tanHalf
 			local widthDist = (boxSize.X * 0.5) / tanHalf
 			focusDistance = math.max(heightDist, widthDist, 2.5) * camSettings.Zoom
-			focusCenter = boxCF.Position + camSettings.Offset
+			focusCenter = boxPos + camSettings.Offset
 			updateCamera()
 		end
 
@@ -4001,6 +4032,26 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					or desc:IsA("SurfaceGui") then
 					desc:Destroy()
 				elseif desc:IsA("BasePart") then
+					local lowerN = string.lower(desc.Name)
+					local inAcc = desc:FindFirstAncestorOfClass("Accessory") ~= nil
+					local isHiddenUtil = lowerN == "humanoidrootpart"
+						or string.find(lowerN, "hitbox", 1, true) ~= nil
+						or string.find(lowerN, "ragdoll", 1, true) ~= nil
+						or string.find(lowerN, "ring", 1, true) ~= nil
+						or string.find(lowerN, "circle", 1, true) ~= nil
+						or string.find(lowerN, "indicator", 1, true) ~= nil
+						or string.find(lowerN, "shadow", 1, true) ~= nil
+						or desc.Name == "ClientProjectiles"
+						or string.find(lowerN, "bullet", 1, true) ~= nil
+						or desc.Name == "Flash"
+						or desc.Name == "GunVisual"
+					if isHiddenUtil then
+						desc.Transparency = 1
+						desc.LocalTransparencyModifier = 0
+					elseif limbCheckSet[desc.Name] or inAcc then
+						desc.Transparency = 0
+						desc.LocalTransparencyModifier = 0
+					end
 					desc.Anchored = false
 					desc.CanCollide = false
 				end
@@ -4013,6 +4064,49 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			end
 			rootPart.Anchored = true
 			cloned.PrimaryPart = cloned.PrimaryPart or rootPart
+
+			local srcRoot = findRootPart(sourceModel)
+			local charAcc = Services.Workspace:FindFirstChild("CharacterAccessories")
+			local accFolder = charAcc and charAcc:FindFirstChild(sourceModel.Name)
+			if accFolder and srcRoot then
+				for _, accChild in ipairs(accFolder:GetChildren()) do
+					local okCopy, accClone = pcall(function()
+						local prevA = accChild.Archivable
+						accChild.Archivable = true
+						local c = accChild:Clone()
+						accChild.Archivable = prevA
+						return c
+					end)
+					if okCopy and accClone then
+						for _, d in ipairs(accClone:GetDescendants()) do
+							if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
+								d:Destroy()
+							elseif d:IsA("BasePart") then
+								local ln = string.lower(d.Name)
+								if string.find(ln, "hitbox", 1, true) or string.find(ln, "ring", 1, true) or string.find(ln, "shadow", 1, true) then
+									d.Transparency = 1
+								else
+									d.Transparency = 0
+								end
+								d.LocalTransparencyModifier = 0
+								d.Anchored = true
+								d.CanCollide = false
+								d:SetAttribute("IsPreviewAccessory", true)
+								d.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(d.CFrame)
+							end
+						end
+						if accClone:IsA("BasePart") then
+							accClone.Transparency = 0
+							accClone.LocalTransparencyModifier = 0
+							accClone.Anchored = true
+							accClone.CanCollide = false
+							accClone:SetAttribute("IsPreviewAccessory", true)
+							accClone.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(accClone.CFrame)
+						end
+						accClone.Parent = cloned
+					end
+				end
+			end
 
 			local hum = cloned:FindFirstChildOfClass("Humanoid")
 			if hum then
@@ -4051,6 +4145,24 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				return
 			end
 
+			local function applyFallbackUserModel()
+				task.spawn(function()
+					local okM, mdl = pcall(function()
+						return Services.Players:CreateHumanoidModelFromUserId(lp.UserId)
+					end)
+					if myToken ~= loadToken then
+						if okM and mdl then mdl:Destroy() end
+						return
+					end
+					if okM and mdl and (not currentClone or not currentClone.Parent) then
+						preview:SetModel(mdl, { KeepLocalBinding = true })
+						mdl:Destroy()
+					elseif okM and mdl then
+						mdl:Destroy()
+					end
+				end)
+			end
+
 			local function applyCharacter(char)
 				if myToken ~= loadToken or not char then
 					return
@@ -4065,12 +4177,17 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					if myToken ~= loadToken or not char.Parent then
 						return
 					end
-					preview:SetModel(char, { KeepLocalBinding = true })
+					local res = preview:SetModel(char, { KeepLocalBinding = true })
+					if not res then
+						applyFallbackUserModel()
+					end
 				end)
 			end
 
 			if lp.Character then
 				applyCharacter(lp.Character)
+			else
+				applyFallbackUserModel()
 			end
 
 			table.insert(localConns, lp.CharacterAppearanceLoaded:Connect(function(char)
