@@ -3751,7 +3751,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				if fOpt.Mod then
 					table.insert(activeFlags, { Text = "Mod", Color = Color3.fromRGB(255, 50, 50) })
 				end
-				local fX = boxX + boxW + 4
+				if #activeFlags == 0 then
+					table.insert(activeFlags, { Text = "HK", Color = Color3.fromRGB(255, 230, 70) })
+					table.insert(activeFlags, { Text = "C4", Color = Color3.fromRGB(255, 50, 50) })
+					table.insert(activeFlags, { Text = "$16000", Color = Color3.fromRGB(0, 255, 120) })
+				end
+				local fX = math.min(boxX + boxW + 4, math.max(4, vpSize.X - 48))
 				local fY = boxY
 				for i = 1, #flagLabels do
 					local entry = activeFlags[i]
@@ -3821,6 +3826,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		end
 
 		local function resolveAnimationId(sourceModel, clonedModel, modelOpts)
+			if modelOpts and (modelOpts.StaticPose == true or modelOpts.AnimationId == false) then
+				return nil
+			end
 			if modelOpts and type(modelOpts.AnimationId) == "string" and modelOpts.AnimationId ~= "" then
 				return modelOpts.AnimationId
 			end
@@ -4029,8 +4037,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					or desc:IsA("Sound")
 					or desc:IsA("ForceField")
 					or desc:IsA("BillboardGui")
-					or desc:IsA("SurfaceGui") then
+					or desc:IsA("SurfaceGui")
+					or desc:IsA("Tool") then
 					desc:Destroy()
+				elseif desc:IsA("Motor6D") then
+					if modelOpts.StaticPose == true then
+						desc.Transform = CFrame.new()
+					end
 				elseif desc:IsA("BasePart") then
 					local lowerN = string.lower(desc.Name)
 					local inAcc = desc:FindFirstAncestorOfClass("Accessory") ~= nil
@@ -4064,11 +4077,113 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			end
 			rootPart.Anchored = true
 			cloned.PrimaryPart = cloned.PrimaryPart or rootPart
+			cloned:PivotTo(CFrame.new(0, 0, 0))
+
+			if modelOpts.StaticPose == true then
+				local byPart0 = {}
+				for _, m in ipairs(cloned:GetDescendants()) do
+					if m:IsA("Motor6D") and m.Part0 and m.Part1 then
+						m.Transform = CFrame.new()
+						if not byPart0[m.Part0] then
+							byPart0[m.Part0] = {}
+						end
+						table.insert(byPart0[m.Part0], m)
+					end
+				end
+				local queue = { rootPart }
+				local visited = { [rootPart] = true }
+				local qIdx = 1
+				while qIdx <= #queue do
+					local parentP = queue[qIdx]
+					qIdx = qIdx + 1
+					local joints = byPart0[parentP]
+					if joints then
+						for _, m in ipairs(joints) do
+							local childP = m.Part1
+							if childP and not visited[childP] then
+								visited[childP] = true
+								childP.CFrame = parentP.CFrame * m.C0 * m.C1:Inverse()
+								table.insert(queue, childP)
+							end
+						end
+					end
+				end
+				for _, p in ipairs(cloned:GetDescendants()) do
+					if p:IsA("BasePart") then
+						p.Anchored = true
+					end
+				end
+				for _, accInst in ipairs(cloned:GetChildren()) do
+					if accInst:IsA("Accessory") then
+						local handle = accInst:FindFirstChild("Handle")
+						if handle and handle:IsA("BasePart") then
+							local weld = handle:FindFirstChildOfClass("Weld") or handle:FindFirstChildOfClass("WeldConstraint")
+							if weld and weld:IsA("Weld") and weld.Part0 and weld.Part1 then
+								if weld.Part0 == handle and weld.Part1:IsA("BasePart") then
+									handle.CFrame = weld.Part1.CFrame * weld.C1 * weld.C0:Inverse()
+								elseif weld.Part1 == handle and weld.Part0:IsA("BasePart") then
+									handle.CFrame = weld.Part0.CFrame * weld.C0 * weld.C1:Inverse()
+								end
+							end
+						end
+					end
+				end
+			end
 
 			local srcRoot = findRootPart(sourceModel)
 			local charAcc = Services.Workspace:FindFirstChild("CharacterAccessories")
 			local accFolder = charAcc and charAcc:FindFirstChild(sourceModel.Name)
 			if accFolder and srcRoot then
+				local hasRightGlove = accFolder:FindFirstChild("RightGlove") ~= nil
+				local hasLeftGlove = accFolder:FindFirstChild("LeftGlove") ~= nil
+				if hasRightGlove then
+					local rh = cloned:FindFirstChild("RightHand")
+					if rh and rh:IsA("BasePart") then rh.Transparency = 1 end
+				end
+				if hasLeftGlove then
+					local lh = cloned:FindFirstChild("LeftHand")
+					if lh and lh:IsA("BasePart") then lh.Transparency = 1 end
+				end
+				local srcLimbs = {}
+				for _, ch in ipairs(sourceModel:GetChildren()) do
+					if ch:IsA("BasePart") and limbCheckSet[ch.Name] then
+						table.insert(srcLimbs, ch)
+					end
+				end
+				local function resolveAttachedLimb(srcAccPart)
+					for _, ch in ipairs(srcAccPart:GetChildren()) do
+						if ch:IsA("Weld") or ch:IsA("WeldConstraint") or ch:IsA("Motor6D") then
+							local other = ch.Part0 == srcAccPart and ch.Part1 or (ch.Part1 == srcAccPart and ch.Part0 or nil)
+							if other and other:IsA("BasePart") and other:IsDescendantOf(sourceModel) then
+								return other
+							end
+						end
+					end
+					local an = string.lower(srcAccPart.Name)
+					if string.find(an, "rightglove", 1, true) then
+						local r = sourceModel:FindFirstChild("RightHand")
+						if r then return r end
+					elseif string.find(an, "leftglove", 1, true) then
+						local l = sourceModel:FindFirstChild("LeftHand")
+						if l then return l end
+					elseif string.find(an, "head", 1, true) or string.find(an, "helmet", 1, true) or string.find(an, "mask", 1, true) or string.find(an, "hat", 1, true) or string.find(an, "balaclava", 1, true) or string.find(an, "goggles", 1, true) then
+						local h = sourceModel:FindFirstChild("Head")
+						if h then return h end
+					elseif string.find(an, "vest", 1, true) or string.find(an, "torso", 1, true) or string.find(an, "chest", 1, true) or string.find(an, "armor", 1, true) or string.find(an, "kevlar", 1, true) then
+						local u = sourceModel:FindFirstChild("UpperTorso") or sourceModel:FindFirstChild("Torso")
+						if u then return u end
+					end
+					local bestLimb = srcRoot
+					local bestDist = math.huge
+					for _, sl in ipairs(srcLimbs) do
+						local dist = (srcAccPart.Position - sl.Position).Magnitude
+						if dist < bestDist then
+							bestDist = dist
+							bestLimb = sl
+						end
+					end
+					return bestLimb
+				end
 				for _, accChild in ipairs(accFolder:GetChildren()) do
 					local okCopy, accClone = pcall(function()
 						local prevA = accChild.Archivable
@@ -4078,6 +4193,22 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						return c
 					end)
 					if okCopy and accClone then
+						local srcPartMap = {}
+						if accChild:IsA("BasePart") and accClone:IsA("BasePart") then
+							srcPartMap[accClone] = accChild
+						else
+							local srcParts = {}
+							for _, d in ipairs(accChild:GetDescendants()) do
+								if d:IsA("BasePart") then table.insert(srcParts, d) end
+							end
+							local cIdx = 0
+							for _, d in ipairs(accClone:GetDescendants()) do
+								if d:IsA("BasePart") then
+									cIdx = cIdx + 1
+									srcPartMap[d] = srcParts[cIdx]
+								end
+							end
+						end
 						for _, d in ipairs(accClone:GetDescendants()) do
 							if d:IsA("LuaSourceContainer") or d:IsA("Sound") then
 								d:Destroy()
@@ -4092,7 +4223,14 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 								d.Anchored = true
 								d.CanCollide = false
 								d:SetAttribute("IsPreviewAccessory", true)
-								d.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(d.CFrame)
+								local sOrig = srcPartMap[d]
+								local sLimb = sOrig and resolveAttachedLimb(sOrig) or srcRoot
+								local cLimb = (sLimb and cloned:FindFirstChild(sLimb.Name)) or rootPart
+								if sOrig and sLimb and cLimb and cLimb:IsA("BasePart") then
+									d.CFrame = cLimb.CFrame * sLimb.CFrame:ToObjectSpace(sOrig.CFrame)
+								else
+									d.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(d.CFrame)
+								end
 							end
 						end
 						if accClone:IsA("BasePart") then
@@ -4101,7 +4239,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 							accClone.Anchored = true
 							accClone.CanCollide = false
 							accClone:SetAttribute("IsPreviewAccessory", true)
-							accClone.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(accClone.CFrame)
+							local sLimb = resolveAttachedLimb(accChild)
+							local cLimb = (sLimb and cloned:FindFirstChild(sLimb.Name)) or rootPart
+							if sLimb and cLimb and cLimb:IsA("BasePart") then
+								accClone.CFrame = cLimb.CFrame * sLimb.CFrame:ToObjectSpace(accChild.CFrame)
+							else
+								accClone.CFrame = rootPart.CFrame * srcRoot.CFrame:ToObjectSpace(accClone.CFrame)
+							end
 						end
 						accClone.Parent = cloned
 					end
@@ -4114,7 +4258,6 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 			end
 
-			cloned:PivotTo(CFrame.new(0, 0, 0))
 			cloned.Parent = worldModel
 			currentClone = cloned
 			resetChamBackup()
@@ -4155,7 +4298,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						return
 					end
 					if okM and mdl and (not currentClone or not currentClone.Parent) then
-						preview:SetModel(mdl, { KeepLocalBinding = true })
+						preview:SetModel(mdl, { KeepLocalBinding = true, StaticPose = true })
 						mdl:Destroy()
 					elseif okM and mdl then
 						mdl:Destroy()
