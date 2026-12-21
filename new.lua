@@ -847,6 +847,9 @@ function Widgets.CreateColorPickerPopup()
 	local alphaCursorStroke = Utilities.ApplyBorder(alphaCursor, Theme.WindowBase, 1)
 
 	local rainbowEnabled = false
+	local currentRainbowSpeed = 25
+	local actionButtons = {}
+
 	local rainbowRow = Utilities.Create("TextButton", {
 		Parent = popup,
 		Text = "",
@@ -887,11 +890,87 @@ function Widgets.CreateColorPickerPopup()
 		ZIndex = 121,
 	})
 
+	local speedRow = Utilities.Create("Frame", {
+		Parent = popup,
+		Position = UDim2.fromOffset(10, 246),
+		Size = UDim2.fromOffset(196, 15),
+		BackgroundTransparency = 1,
+		Visible = false,
+		ZIndex = 121,
+	})
+	local speedLabel = Utilities.Create("TextLabel", {
+		Parent = speedRow,
+		Size = UDim2.fromOffset(74, 15),
+		BackgroundTransparency = 1,
+		Font = Theme.FontRegular,
+		TextSize = 11,
+		TextColor3 = Theme.TextRegular,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Text = "Speed",
+		ZIndex = 121,
+	})
+	local speedTrack = Utilities.Create("TextButton", {
+		Parent = speedRow,
+		Text = "",
+		AutoButtonColor = false,
+		Position = UDim2.fromOffset(80, 1),
+		Size = UDim2.fromOffset(116, 13),
+		BackgroundColor3 = Theme.RecessedBg,
+		BackgroundTransparency = Theme.RecessedAlpha,
+		BorderSizePixel = 0,
+		ClipsDescendants = true,
+		ZIndex = 121,
+	})
+	local speedStroke = Utilities.ApplyBorder(speedTrack, Theme.RecessedBorder, 1)
+	local speedFill = Utilities.Create("Frame", {
+		Parent = speedTrack,
+		Size = UDim2.fromScale(0.1, 1),
+		BorderSizePixel = 0,
+		ZIndex = 122,
+	})
+	Utilities.ApplyPinkGradient(speedFill, true)
+	local speedValText = Utilities.Create("TextLabel", {
+		Parent = speedTrack,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		Font = Theme.FontSemibold,
+		TextSize = 10,
+		TextColor3 = Theme.TextActive,
+		Text = "25%",
+		ZIndex = 124,
+	})
+
+	local hexInput = Utilities.Create("TextBox", {
+		Parent = popup,
+		Size = UDim2.fromOffset(76, 20),
+		Position = UDim2.fromOffset(130, 248),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Font = Theme.FontSemibold,
+		TextSize = 11,
+		TextColor3 = Theme.TextRegular,
+		TextXAlignment = Enum.TextXAlignment.Right,
+		Text = "#EB055A",
+		ClearTextOnFocus = false,
+		ZIndex = 121,
+	})
+
 	local rainbowHovered = false
 	local function updateRainbowVisual()
 		rainbowFill.Visible = rainbowEnabled
 		rainbowLabel.TextColor3 = (rainbowEnabled or rainbowHovered) and Theme.TextActive or Theme.TextRegular
 		rainbowStroke.Color = rainbowHovered and Theme.Accent or Theme.RecessedBorder
+		speedRow.Visible = rainbowEnabled
+		local actY = rainbowEnabled and 266 or 248
+		popup.Size = UDim2.fromOffset(216, rainbowEnabled and 294 or 276)
+		hexInput.Position = UDim2.fromOffset(130, actY)
+		for _, ab in ipairs(actionButtons) do
+			ab.Position = UDim2.fromOffset(ab.Position.X.Offset, actY)
+		end
+		local pct = math.clamp((currentRainbowSpeed - 5) / 195, 0, 1)
+		speedFill.Size = UDim2.fromScale(pct, 1)
+		speedFill.Visible = pct > 0
+		speedValText.Text = tostring(currentRainbowSpeed) .. "%"
 	end
 
 	Utilities.Track(rainbowRow.MouseEnter:Connect(function()
@@ -902,6 +981,16 @@ function Widgets.CreateColorPickerPopup()
 	Utilities.Track(rainbowRow.MouseLeave:Connect(function()
 		rainbowHovered = false
 		updateRainbowVisual()
+	end))
+
+	Utilities.Track(speedTrack.MouseEnter:Connect(function()
+		Utilities.Tween(speedStroke, 0.1, { Color = Theme.HoverBorder })
+	end))
+
+	Utilities.Track(speedTrack.MouseLeave:Connect(function()
+		if State.ActivePickerDrag ~= "RainbowSpeed" then
+			Utilities.Tween(speedStroke, 0.1, { Color = Theme.RecessedBorder })
+		end
 	end))
 
 	local function createPickerAction(xPos, btnText, onClick)
@@ -915,6 +1004,7 @@ function Widgets.CreateColorPickerPopup()
 			Text = "",
 			ZIndex = 121,
 		})
+		table.insert(actionButtons, actBtn)
 		local actStroke = Utilities.ApplyBorder(actBtn, Theme.RecessedBorder, 1)
 		local actFill = Utilities.Create("Frame", {
 			Parent = actBtn,
@@ -958,21 +1048,6 @@ function Widgets.CreateColorPickerPopup()
 		Utilities.Track(actBtn.MouseButton1Click:Connect(onClick))
 	end
 
-	local hexInput = Utilities.Create("TextBox", {
-		Parent = popup,
-		Size = UDim2.fromOffset(76, 20),
-		Position = UDim2.fromOffset(130, 248),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		Font = Theme.FontSemibold,
-		TextSize = 11,
-		TextColor3 = Theme.TextRegular,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Text = "#EB055A",
-		ClearTextOnFocus = false,
-		ZIndex = 121,
-	})
-
 	Utilities.OnThemeChanged(function()
 		if popup and popup.Parent then
 			popup.BackgroundColor3 = Theme.GroupboxBg
@@ -993,6 +1068,11 @@ function Widgets.CreateColorPickerPopup()
 			alphaCursor.BackgroundColor3 = Theme.AccentTop
 			alphaCursorStroke.Color = Theme.WindowBase
 			rainbowBox.BackgroundColor3 = Theme.RecessedBg
+			speedLabel.TextColor3 = Theme.TextRegular
+			speedTrack.BackgroundColor3 = Theme.RecessedBg
+			speedTrack.BackgroundTransparency = Theme.RecessedAlpha
+			speedStroke.Color = Theme.RecessedBorder
+			speedValText.TextColor3 = Theme.TextActive
 			updateRainbowVisual()
 			hexInput.TextColor3 = Theme.TextRegular
 		end
@@ -1009,11 +1089,15 @@ function Widgets.CreateColorPickerPopup()
 		hueCursor.Position = UDim2.new(currentH, 0, 0.5, 0)
 		alphaCursor.Position = UDim2.new(currentAlpha, 0, 0.5, 0)
 		alphaGrad.Color = ColorSequence.new(col, col)
+		local pct = math.clamp((currentRainbowSpeed - 5) / 195, 0, 1)
+		speedFill.Size = UDim2.fromScale(pct, 1)
+		speedFill.Visible = pct > 0
+		speedValText.Text = tostring(currentRainbowSpeed) .. "%"
 		if not skipHexUpdate then
 			hexInput.Text = Utilities.ColorToHex(col)
 		end
 		if not skipOwnerPush and currentOwner then
-			currentOwner.ApplyFromPicker(col, currentAlpha, rainbowEnabled)
+			currentOwner.ApplyFromPicker(col, currentAlpha, rainbowEnabled, currentRainbowSpeed)
 		end
 	end
 
@@ -1031,6 +1115,10 @@ function Widgets.CreateColorPickerPopup()
 		elseif mode == "Alpha" then
 			local relX = math.clamp((inputPos.X - alphaBar.AbsolutePosition.X) / math.max(alphaBar.AbsoluteSize.X, 1), 0, 1)
 			currentAlpha = relX
+			refreshVisuals(false, false)
+		elseif mode == "RainbowSpeed" then
+			local relX = math.clamp((inputPos.X - speedTrack.AbsolutePosition.X) / math.max(speedTrack.AbsoluteSize.X, 1), 0, 1)
+			currentRainbowSpeed = Utilities.RoundStep(5 + relX * 195, 5, 5, 200)
 			refreshVisuals(false, false)
 		end
 	end
@@ -1056,6 +1144,20 @@ function Widgets.CreateColorPickerPopup()
 		end
 	end))
 
+	Utilities.Track(speedTrack.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			State.ActivePickerDrag = "RainbowSpeed"
+			Utilities.Tween(speedStroke, 0.1, { Color = Theme.Accent })
+			updateFromInput("RainbowSpeed", input.Position)
+		end
+	end))
+
+	Utilities.Track(Services.UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 and State.ActivePickerDrag == "RainbowSpeed" then
+			Utilities.Tween(speedStroke, 0.1, { Color = Theme.RecessedBorder })
+		end
+	end))
+
 	Utilities.Track(rainbowRow.MouseButton1Click:Connect(function()
 		rainbowEnabled = not rainbowEnabled
 		updateRainbowVisual()
@@ -1068,6 +1170,7 @@ function Widgets.CreateColorPickerPopup()
 			Color = col,
 			Alpha = currentAlpha,
 			Rainbow = rainbowEnabled,
+			RainbowSpeed = currentRainbowSpeed,
 		}
 		pcall(function()
 			if setclipboard then
@@ -1081,6 +1184,7 @@ function Widgets.CreateColorPickerPopup()
 			currentH, currentS, currentV = State.ColorClipboard.Color:ToHSV()
 			currentAlpha = State.ColorClipboard.Alpha or 1
 			rainbowEnabled = State.ColorClipboard.Rainbow == true
+			currentRainbowSpeed = Utilities.RoundStep(State.ColorClipboard.RainbowSpeed or 25, 5, 5, 200)
 			updateRainbowVisual()
 			refreshVisuals(false, false)
 		end
@@ -1116,7 +1220,7 @@ function Widgets.CreateColorPickerPopup()
 		end
 	end
 
-	function controller.Open(owner, anchorObj, color, alpha, isRainbow)
+	function controller.Open(owner, anchorObj, color, alpha, isRainbow, rainbowSpeed)
 		if State.ActiveDropdown then
 			State.ActiveDropdown.Close()
 			State.ActiveDropdown = nil
@@ -1134,6 +1238,7 @@ function Widgets.CreateColorPickerPopup()
 		currentH, currentS, currentV = color:ToHSV()
 		currentAlpha = alpha or 1
 		rainbowEnabled = isRainbow == true
+		currentRainbowSpeed = Utilities.RoundStep(rainbowSpeed or 25, 5, 5, 200)
 		updateRainbowVisual()
 
 		local guiSize = State.OverlayLayer.AbsoluteSize
@@ -1167,6 +1272,7 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 	local currentColor = defaultColor or Theme.Accent
 	local currentAlpha = defaultAlpha or 1
 	local rainbowActive = false
+	local rainbowSpeed = 25
 	local rainbowH, rainbowS, rainbowV = currentColor:ToHSV()
 
 	local swatch = Utilities.Create("TextButton", {
@@ -1228,10 +1334,13 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 	local obj = {}
 	obj.Button = swatch
 
-	function obj.ApplyFromPicker(col, alpha, isRainbow)
+	function obj.ApplyFromPicker(col, alpha, isRainbow, speed)
 		currentColor = col
 		currentAlpha = alpha or 1
 		rainbowActive = isRainbow == true
+		if speed ~= nil then
+			rainbowSpeed = Utilities.RoundStep(speed, 5, 5, 200)
+		end
 		rainbowH, rainbowS, rainbowV = currentColor:ToHSV()
 		colorFill.BackgroundColor3 = currentColor
 		colorFill.BackgroundTransparency = 1 - currentAlpha
@@ -1240,12 +1349,15 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 		end
 	end
 
-	function obj.Set(col, alpha, isRainbow)
+	function obj.Set(col, alpha, isRainbow, speed)
 		if typeof(col) == "Color3" then
 			currentColor = col
 			currentAlpha = alpha or currentAlpha
 			if isRainbow ~= nil then
 				rainbowActive = isRainbow == true
+			end
+			if speed ~= nil then
+				rainbowSpeed = Utilities.RoundStep(speed, 5, 5, 200)
 			end
 			rainbowH, rainbowS, rainbowV = currentColor:ToHSV()
 			colorFill.BackgroundColor3 = currentColor
@@ -1264,11 +1376,15 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 		return rainbowActive
 	end
 
+	function obj.GetRainbowSpeed()
+		return rainbowSpeed
+	end
+
 	function obj.StepRainbow(dt)
 		if not rainbowActive then
 			return
 		end
-		rainbowH = (rainbowH + dt * 0.25) % 1
+		rainbowH = (rainbowH + dt * ((rainbowSpeed or 25) / 100)) % 1
 		currentColor = Color3.fromHSV(rainbowH, math.max(rainbowS, 0.75), math.max(rainbowV, 0.85))
 		colorFill.BackgroundColor3 = currentColor
 		if State.ColorPickerPopup then
@@ -1291,7 +1407,7 @@ function Widgets.CreateColorSwatch(parent, defaultColor, defaultAlpha, callback,
 
 	Utilities.Track(swatch.MouseButton1Click:Connect(function()
 		if State.ColorPickerPopup then
-			State.ColorPickerPopup.Open(obj, swatch, currentColor, currentAlpha, rainbowActive)
+			State.ColorPickerPopup.Open(obj, swatch, currentColor, currentAlpha, rainbowActive, rainbowSpeed)
 		end
 	end))
 
@@ -1962,13 +2078,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					Type = "Color",
 					Get = function()
 						local c, a = cp.Get()
-						return { Hex = Utilities.ColorToHex(c), Alpha = a, Rainbow = cp.GetRainbow() }
+						return { Hex = Utilities.ColorToHex(c), Alpha = a, Rainbow = cp.GetRainbow(), RainbowSpeed = cp.GetRainbowSpeed() }
 					end,
 					Set = function(data)
 						if type(data) == "table" and data.Hex then
 							local col = Utilities.HexToColor(data.Hex)
 							if col then
-								cp.Set(col, data.Alpha or 1, data.Rainbow)
+								cp.Set(col, data.Alpha or 1, data.Rainbow, data.RainbowSpeed)
 							end
 						elseif typeof(data) == "Color3" then
 							cp.Set(data, 1)
@@ -2816,13 +2932,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				Type = "Color",
 				Get = function()
 					local c, a = swatch.Get()
-					return { Hex = Utilities.ColorToHex(c), Alpha = a, Rainbow = swatch.GetRainbow() }
+					return { Hex = Utilities.ColorToHex(c), Alpha = a, Rainbow = swatch.GetRainbow(), RainbowSpeed = swatch.GetRainbowSpeed() }
 				end,
 				Set = function(data)
 					if type(data) == "table" and data.Hex then
 						local col = Utilities.HexToColor(data.Hex)
 						if col then
-							swatch.Set(col, data.Alpha or 1, data.Rainbow)
+							swatch.Set(col, data.Alpha or 1, data.Rainbow, data.RainbowSpeed)
 						end
 					elseif typeof(data) == "Color3" then
 						swatch.Set(data, 1)
@@ -5409,7 +5525,6 @@ function WindowModule.Create(opts)
 		Height = 20,
 		Callback = function()
 			setConfirmState(true)
-			windowObj:Notify("Configs", "Confirm save to " .. tostring(configSlot:Get()) .. "?", 2.5)
 		end,
 	})
 	saveBtn.Button.LayoutOrder = 3
@@ -5438,7 +5553,6 @@ function WindowModule.Create(opts)
 
 	buildSplitAction(59, 55, "Cancel", function()
 		setConfirmState(false)
-		windowObj:Notify("Configs", "Save cancelled", 2)
 	end)
 
 	configSlot:OnChanged(function()
@@ -5451,22 +5565,34 @@ function WindowModule.Create(opts)
 	windowObj.ConfigSlotDropdown = configSlot
 
 	function windowObj:Notify(title, message, duration)
-		local card = Utilities.Create("Frame", {
+		local slotWrap = Utilities.Create("Frame", {
 			Parent = toastHolder,
 			Size = UDim2.new(1, 0, 0, 44),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			ClipsDescendants = false,
+			ZIndex = 131,
+		})
+		local card = Utilities.Create("Frame", {
+			Parent = slotWrap,
+			Position = UDim2.fromOffset(290, 0),
+			Size = UDim2.fromScale(1, 1),
 			BackgroundColor3 = Theme.GroupboxBg,
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ZIndex = 131,
 		})
-		Utilities.ApplyBorder(card, Theme.GroupboxBorder, 1)
-		Utilities.Create("Frame", {
+		local cardStroke = Utilities.ApplyBorder(card, Theme.GroupboxBorder, 1)
+		cardStroke.Transparency = 1
+		local accentBar = Utilities.Create("Frame", {
 			Parent = card,
 			Size = UDim2.new(0, 2, 1, 0),
 			BackgroundColor3 = Theme.Accent,
+			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			ZIndex = 132,
 		})
-		Utilities.Create("TextLabel", {
+		local titleLbl = Utilities.Create("TextLabel", {
 			Parent = card,
 			Size = UDim2.new(1, -16, 0, 16),
 			Position = UDim2.fromOffset(10, 5),
@@ -5474,11 +5600,12 @@ function WindowModule.Create(opts)
 			Font = Theme.FontSemibold,
 			TextSize = 12,
 			TextColor3 = Theme.TextActive,
+			TextTransparency = 1,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = tostring(title or "FATALITY"),
 			ZIndex = 132,
 		})
-		Utilities.Create("TextLabel", {
+		local msgLbl = Utilities.Create("TextLabel", {
 			Parent = card,
 			Size = UDim2.new(1, -16, 0, 15),
 			Position = UDim2.fromOffset(10, 22),
@@ -5486,14 +5613,43 @@ function WindowModule.Create(opts)
 			Font = Theme.FontRegular,
 			TextSize = 11,
 			TextColor3 = Theme.TextRegular,
+			TextTransparency = 1,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Text = tostring(message or ""),
 			ZIndex = 132,
 		})
-		task.delay(duration or 3, function()
-			if card and card.Parent then
-				card:Destroy()
+
+		Utilities.OnThemeChanged(function()
+			if slotWrap and slotWrap.Parent then
+				card.BackgroundColor3 = Theme.GroupboxBg
+				cardStroke.Color = Theme.GroupboxBorder
+				accentBar.BackgroundColor3 = Theme.Accent
+				titleLbl.TextColor3 = Theme.TextActive
+				msgLbl.TextColor3 = Theme.TextRegular
 			end
+		end)
+
+		Utilities.Tween(card, 0.24, { Position = UDim2.fromOffset(0, 0), BackgroundTransparency = Theme.PopupAlpha }, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+		Utilities.Tween(cardStroke, 0.20, { Transparency = 0 })
+		Utilities.Tween(accentBar, 0.20, { BackgroundTransparency = 0 })
+		Utilities.Tween(titleLbl, 0.20, { TextTransparency = 0 })
+		Utilities.Tween(msgLbl, 0.20, { TextTransparency = 0 })
+
+		task.delay(duration or 3, function()
+			if not (slotWrap and slotWrap.Parent) then
+				return
+			end
+			Utilities.Tween(card, 0.22, { Position = UDim2.fromOffset(290, 0), BackgroundTransparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			Utilities.Tween(cardStroke, 0.18, { Transparency = 1 })
+			Utilities.Tween(accentBar, 0.18, { BackgroundTransparency = 1 })
+			Utilities.Tween(titleLbl, 0.18, { TextTransparency = 1 })
+			Utilities.Tween(msgLbl, 0.18, { TextTransparency = 1 })
+			Utilities.Tween(slotWrap, 0.22, { Size = UDim2.new(1, 0, 0, 0) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(0.24, function()
+				if slotWrap and slotWrap.Parent then
+					slotWrap:Destroy()
+				end
+			end)
 		end)
 	end
 
