@@ -183,12 +183,12 @@ local ThemePresets = {
 		DropdownBarClosed = Color3.fromRGB(18, 18, 18),
 		WeaponHoverText = Color3.fromHex("E5E5E5"),
 		HolidayRed = Color3.fromHex("D4D4D4"),
-		WindowAlpha = 0.10,
-		HeaderAlpha = 0.18,
-		SubTabAlpha = 0.25,
-		GroupboxAlpha = 0.28,
-		GroupboxTitleAlpha = 0.15,
-		RecessedAlpha = 0.20,
+		WindowAlpha = 0,
+		HeaderAlpha = 0.25,
+		SubTabAlpha = 0.30,
+		GroupboxAlpha = 0.32,
+		GroupboxTitleAlpha = 0.18,
+		RecessedAlpha = 0.22,
 		PopupAlpha = 0.08,
 		PreviewAlpha = 0.25,
 		ListboxActiveAlpha = 0.22,
@@ -5434,14 +5434,13 @@ function WindowModule.Create(opts)
 
 	local darkGrayscaleImg = Utilities.Create("ImageLabel", {
 		Parent = mainWindow,
-		AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.fromScale(0.5, 0.5),
-		Size = UDim2.fromScale(1.13, 1.14),
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.fromScale(1, 1),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Image = "",
 		ScaleType = Enum.ScaleType.Stretch,
-		ImageTransparency = 0.08,
+		ImageTransparency = 0,
 		Visible = false,
 		ZIndex = 2,
 	})
@@ -5458,8 +5457,8 @@ function WindowModule.Create(opts)
 		darkGrayscaleRequested = true
 		task.spawn(function()
 			local asset = Utilities.LoadRemoteImage(
-				"https://raw.githubusercontent.com/Mrsims0/Ui/main/gig/Gemini_Generated_Image_26c1616f66157666.png",
-				"fatality_dark_grayscale_v1.png"
+				"https://raw.githubusercontent.com/Mrsims0/Ui/main/gig/Gemini_Generated_Image_3f9e968d3dc555a9.jpeg",
+				"fatality_dark_grayscale_v2.jpg"
 			)
 			if asset and darkGrayscaleImg and darkGrayscaleImg.Parent then
 				darkGrayscaleImg.Image = asset
@@ -6497,12 +6496,11 @@ function WindowModule.Create(opts)
 			ensureWinterFrostImage()
 			darkGrayscaleImg.Visible = false
 		elseif Theme.DarkGrayscaleFX == true then
+			borderGradient.Rotation = 90
 			borderGradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.00, Theme.Accent),
-				ColorSequenceKeypoint.new(0.25, Theme.GroupboxBorder),
-				ColorSequenceKeypoint.new(0.50, Theme.WindowBase),
-				ColorSequenceKeypoint.new(0.75, Theme.AccentTop),
-				ColorSequenceKeypoint.new(1.00, Theme.Accent),
+				ColorSequenceKeypoint.new(0.00, Color3.fromHex("6E6E6E")),
+				ColorSequenceKeypoint.new(0.50, Color3.fromHex("404040")),
+				ColorSequenceKeypoint.new(1.00, Color3.fromHex("262626")),
 			})
 			winterFrostImg.Visible = false
 			ensureDarkGrayscaleImage()
@@ -6689,7 +6687,7 @@ function WindowModule.Create(opts)
 
 	local snowElapsed = 0
 	Utilities.Track(Services.RunService.RenderStepped:Connect(function(dt)
-		if borderFrame.Visible then
+		if borderFrame.Visible and Theme.DarkGrayscaleFX ~= true then
 			borderGradient.Rotation = (borderGradient.Rotation + dt * 55) % 360
 		end
 		if Theme.WinterFX == true and State.Visible == true and snowBackdrop.Visible then
