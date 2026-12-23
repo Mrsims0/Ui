@@ -6485,6 +6485,8 @@ function WindowModule.Create(opts)
 			ColorSequenceKeypoint.new(1, Theme.HeaderBottom),
 		})
 		if Theme.WinterFX == true then
+			borderFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+			borderGradient.Enabled = true
 			borderGradient.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.00, Theme.Accent),
 				ColorSequenceKeypoint.new(0.25, Theme.HeaderTop),
@@ -6496,15 +6498,13 @@ function WindowModule.Create(opts)
 			ensureWinterFrostImage()
 			darkGrayscaleImg.Visible = false
 		elseif Theme.DarkGrayscaleFX == true then
-			borderGradient.Rotation = 90
-			borderGradient.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0.00, Color3.fromHex("6E6E6E")),
-				ColorSequenceKeypoint.new(0.50, Color3.fromHex("404040")),
-				ColorSequenceKeypoint.new(1.00, Color3.fromHex("262626")),
-			})
+			borderFrame.BackgroundColor3 = Color3.fromHex("383838")
+			borderGradient.Enabled = false
 			winterFrostImg.Visible = false
 			ensureDarkGrayscaleImage()
 		else
+			borderFrame.BackgroundColor3 = Color3.new(1, 1, 1)
+			borderGradient.Enabled = true
 			borderGradient.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.00, Theme.Accent),
 				ColorSequenceKeypoint.new(0.25, Theme.GroupboxBorder),
