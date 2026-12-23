@@ -4378,9 +4378,9 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						end
 					end
 				end
-				local srcHum = sourceModel:FindFirstChildOfClass("Humanoid")
-				if srcHum then
-					local srcAnimator = srcHum:FindFirstChildOfClass("Animator")
+				local srcCtrl = sourceModel:FindFirstChildOfClass("Humanoid") or sourceModel:FindFirstChildOfClass("AnimationController")
+				if srcCtrl then
+					local srcAnimator = srcCtrl:FindFirstChildOfClass("Animator")
 					if srcAnimator then
 						local okTracks, tracks = pcall(function()
 							return srcAnimator:GetPlayingAnimationTracks()
@@ -4570,7 +4570,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 			local weaponTokens = {
 				"weapon", "equipped", "viewmodel", "gunvisual", "muzzle", "silencer", "suppressor", "magazine",
-				"firepart", "shelleject", "aimpart", "serverweapon", "gunmodel", "weaponmodel", "holster",
+				"firepart", "shelleject", "aimpart", "serverweapon", "gunmodel", "weaponmodel",
 				"ak47", "m4a4", "m4a1", "awp", "ssg08", "scout", "scar20", "g3sg1", "deagle", "glock",
 				"usp", "p250", "p2000", "tec9", "cz75", "revolver", "r8", "beretta", "fiveseven", "p90",
 				"mp5", "mp7", "mp9", "mac10", "ump45", "famas", "galil", "aug", "sg553", "ppbizon", "bizon",
@@ -4579,7 +4579,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				"incendiary", "decoy", "c4", "defusekit", "zeus", "taser",
 			}
 			local weaponExact = {
-				gut = true, bomb = true, gun = true, primary = true, secondary = true, melee = true, equipment = true,
+				gut = true, bomb = true, gun = true, primary = true, secondary = true, melee = true,
 			}
 			local function isWeaponLikeName(nameStr)
 				local ln = string.lower(tostring(nameStr or ""))
