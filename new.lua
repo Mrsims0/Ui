@@ -3754,7 +3754,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		}
 
 		local limbCheckSet = {
-			Head = true, UpperTorso = true, LowerTorso = true, Torso = true,
+			Head = true, FakeHead = true, UpperTorso = true, LowerTorso = true, Torso = true,
 			LeftUpperArm = true, LeftLowerArm = true, LeftHand = true,
 			RightUpperArm = true, RightLowerArm = true, RightHand = true,
 			LeftUpperLeg = true, LeftLowerLeg = true, LeftFoot = true,
@@ -3773,6 +3773,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		local lastDragPos = nil
 		local localConns = {}
 		local loadToken = 0
+		local overlayDirty = true
+		local lastCanvasSize = Vector2.zero
 
 		local function clearLocalBindings()
 			for _, conn in ipairs(localConns) do
@@ -4056,8 +4058,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			local minX, maxX = math.huge, -math.huge
 			local minY, maxY = math.huge, -math.huge
 			local foundAny = false
-			for _, part in ipairs(currentClone:GetChildren()) do
-				if part:IsA("BasePart") and limbCheckSet[part.Name] then
+			for _, part in ipairs(currentClone:GetDescendants()) do
+				if part:IsA("BasePart") and limbCheckSet[part.Name] and part.Transparency < 0.99 then
 					local hx, hy, hz = part.Size.X * 0.5, part.Size.Y * 0.5, part.Size.Z * 0.5
 					local cf = part.CFrame
 					for sx = -1, 1, 2 do
@@ -4337,16 +4339,20 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		end
 
 		local function findRootPart(model)
-			if model.PrimaryPart then
-				return model.PrimaryPart
-			end
 			local hrp = model:FindFirstChild("HumanoidRootPart")
 			if hrp and hrp:IsA("BasePart") then
 				return hrp
 			end
+			local lower = model:FindFirstChild("LowerTorso")
+			if lower and lower:IsA("BasePart") then
+				return lower
+			end
 			local torso = model:FindFirstChild("UpperTorso") or model:FindFirstChild("Torso")
 			if torso and torso:IsA("BasePart") then
 				return torso
+			end
+			if model.PrimaryPart then
+				return model.PrimaryPart
 			end
 			return model:FindFirstChildWhichIsA("BasePart", true)
 		end
@@ -4414,6 +4420,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end
 			end
 			applyChamsState()
+			overlayDirty = true
 			renderESPOverlay()
 		end
 
@@ -4463,7 +4470,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			local maxV = Vector3.new(-math.huge, -math.huge, -math.huge)
 			local foundLimb = false
 			for _, part in ipairs(currentClone:GetDescendants()) do
-				if part:IsA("BasePart") and limbCheckSet[part.Name] then
+				if part:IsA("BasePart") and limbCheckSet[part.Name] and part.Transparency < 0.99 then
 					foundLimb = true
 					local hx, hy, hz = part.Size.X * 0.5, part.Size.Y * 0.5, part.Size.Z * 0.5
 					local cf = part.CFrame
@@ -4494,6 +4501,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			focusDistance = math.max(heightDist, widthDist, 2.5) * camSettings.Zoom
 			focusCenter = boxPos + camSettings.Offset
 			updateCamera()
+			overlayDirty = true
 		end
 
 		function preview:SetCameraSettings(newSettings)
@@ -4562,14 +4570,16 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 
 			local weaponTokens = {
 				"weapon", "equipped", "viewmodel", "gunvisual", "muzzle", "silencer", "suppressor", "magazine",
+				"firepart", "shelleject", "aimpart", "serverweapon", "gunmodel", "weaponmodel", "holster",
 				"ak47", "m4a4", "m4a1", "awp", "ssg08", "scout", "scar20", "g3sg1", "deagle", "glock",
-				"usp", "p250", "tec9", "cz75", "revolver", "r8", "beretta", "fiveseven", "p2000", "p90",
-				"mp5", "mp7", "mp9", "mac10", "ump45", "famas", "galil", "aug", "sg553", "nova",
-				"xm1014", "mag7", "sawedoff", "m249", "negev", "knife", "karambit", "bayonet", "butterfly",
-				"falchion", "huntsman", "stiletto", "grenade", "flashbang", "molotov", "decoy", "c4", "defusekit",
+				"usp", "p250", "p2000", "tec9", "cz75", "revolver", "r8", "beretta", "fiveseven", "p90",
+				"mp5", "mp7", "mp9", "mac10", "ump45", "famas", "galil", "aug", "sg553", "ppbizon", "bizon",
+				"nova", "xm1014", "mag7", "sawedoff", "m249", "negev", "knife", "karambit", "bayonet",
+				"butterfly", "falchion", "huntsman", "stiletto", "grenade", "flashbang", "molotov",
+				"incendiary", "decoy", "c4", "defusekit", "zeus", "taser",
 			}
 			local weaponExact = {
-				gut = true, bomb = true, gun = true, primary = true, secondary = true, melee = true,
+				gut = true, bomb = true, gun = true, primary = true, secondary = true, melee = true, equipment = true,
 			}
 			local function isWeaponLikeName(nameStr)
 				local ln = string.lower(tostring(nameStr or ""))
@@ -4583,6 +4593,30 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				end
 				return false
 			end
+			local function isWeaponContainer(inst)
+				if not (inst:IsA("Model") or inst:IsA("Folder") or inst:IsA("Tool")) then
+					return false
+				end
+				if inst == cloned or inst:IsA("Accessory") then
+					return false
+				end
+				if isWeaponLikeName(inst.Name) then
+					return true
+				end
+				if inst:FindFirstChild("FirePart", true)
+					or inst:FindFirstChild("FirePartSuppressed", true)
+					or inst:FindFirstChild("GunVisual", true)
+					or inst:FindFirstChild("ShellEject", true)
+					or inst:FindFirstChild("AimPart", true)
+					or inst:FindFirstChild("Muzzle", true) then
+					return true
+				end
+				return false
+			end
+
+			local hideWeaponsNow = (modelOpts.HideWeapons == true or modelOpts.StaticPose == true)
+			local hasFakeHead = (cloned:FindFirstChild("FakeHead", true) ~= nil)
+			local sourceInWorkspace = sourceModel:IsDescendantOf(Services.Workspace)
 
 			for _, desc in ipairs(cloned:GetDescendants()) do
 				if not desc.Parent then
@@ -4598,17 +4632,20 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					desc:Destroy()
 				elseif (desc:IsA("Folder") or desc:IsA("Model")) and (string.find(lowerN, "hitbox", 1, true) ~= nil or string.find(lowerN, "collision", 1, true) ~= nil or string.find(lowerN, "ragdoll", 1, true) ~= nil or lowerN == "col") then
 					desc:Destroy()
+				elseif hideWeaponsNow and isWeaponContainer(desc) then
+					desc:Destroy()
 				elseif modelOpts.StaticPose == true and (desc:IsA("Animator") or desc:IsA("AnimationController") or desc:IsA("Animation")) then
 					desc:Destroy()
-				elseif (modelOpts.HideWeapons == true or modelOpts.StaticPose == true) and isWeaponLikeName(desc.Name) and not limbCheckSet[desc.Name] and desc.Name ~= "HumanoidRootPart" then
+				elseif hideWeaponsNow and isWeaponLikeName(desc.Name) and not limbCheckSet[desc.Name] and desc.Name ~= "HumanoidRootPart" then
 					desc:Destroy()
 				elseif desc:IsA("Motor6D") then
 					if modelOpts.StaticPose == true then
 						desc.Transform = CFrame.new()
 					end
 				elseif desc:IsA("BasePart") then
-					local inAcc = desc:FindFirstAncestorOfClass("Accessory") ~= nil
+					local inAcc = (desc:FindFirstAncestorOfClass("Accessory") ~= nil) or (desc:GetAttribute("IsPreviewAccessory") == true)
 					local hasHitboxAttr = (desc:GetAttribute("Hitbox") == true)
+					local isHeadPlaceholder = (desc.Name == "Head" and hasFakeHead and desc.Transparency >= 0.95)
 					local isHiddenUtil = hasHitboxAttr
 						or lowerN == "humanoidrootpart"
 						or lowerN == "col"
@@ -4624,17 +4661,17 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						or string.find(lowerN, "bullet", 1, true) ~= nil
 						or desc.Name == "Flash"
 						or desc.Name == "GunVisual"
-						or (desc.Transparency >= 0.85 and (not inAcc))
+						or isHeadPlaceholder
+						or (desc.Transparency >= 0.85 and (not inAcc) and (not limbCheckSet[desc.Name]))
 					if hasHitboxAttr or string.find(lowerN, "hitbox", 1, true) ~= nil or string.find(lowerN, "headhb", 1, true) ~= nil or lowerN == "col" or (desc.Transparency >= 0.85 and not limbCheckSet[desc.Name] and not inAcc and lowerN ~= "humanoidrootpart") then
 						desc:Destroy()
 					elseif isHiddenUtil then
 						desc.Transparency = 1
 						desc.LocalTransparencyModifier = 0
-					elseif (limbCheckSet[desc.Name] or inAcc) and desc.Parent == cloned then
+					elseif limbCheckSet[desc.Name] or inAcc then
 						desc.Transparency = 0
 						desc.LocalTransparencyModifier = 0
-					elseif inAcc then
-						desc.Transparency = 0
+					else
 						desc.LocalTransparencyModifier = 0
 					end
 					if desc.Parent then
@@ -4650,7 +4687,21 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				return nil
 			end
 			rootPart.Anchored = true
-			cloned.PrimaryPart = cloned.PrimaryPart or rootPart
+			cloned.PrimaryPart = rootPart
+
+			local weldConstraintOffsets = {}
+			if modelOpts.StaticPose == true or modelOpts.IdleOnly == true then
+				for _, wc in ipairs(cloned:GetDescendants()) do
+					if wc:IsA("WeldConstraint") and wc.Part0 and wc.Part1 and wc.Part0:IsA("BasePart") and wc.Part1:IsA("BasePart") then
+						table.insert(weldConstraintOffsets, {
+							P0 = wc.Part0,
+							P1 = wc.Part1,
+							Rel = wc.Part0.CFrame:ToObjectSpace(wc.Part1.CFrame),
+						})
+					end
+				end
+			end
+
 			cloned:PivotTo(CFrame.new(0, 0, 0))
 
 			local animHum = cloned:FindFirstChildOfClass("Humanoid")
@@ -4659,65 +4710,88 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				Root = true,
 				Waist = true,
 				Neck = true,
-				RightShoulder = true,
-				LeftShoulder = true,
 			}
 			if modelOpts.StaticPose == true or modelOpts.IdleOnly == true then
-				local byPart0 = {}
+				local jointAdj = {}
+				local function addAdj(p, edge)
+					if not jointAdj[p] then jointAdj[p] = {} end
+					table.insert(jointAdj[p], edge)
+				end
 				for _, m in ipairs(cloned:GetDescendants()) do
 					if m:IsA("Motor6D") and m.Part0 and m.Part1 then
 						m.Transform = CFrame.new()
-						if isR15Rig and pitchNeutralJoints[m.Name] then
+						if sourceInWorkspace and isR15Rig and pitchNeutralJoints[m.Name] then
 							m.C0 = CFrame.new(m.C0.Position)
 							m.C1 = CFrame.new(m.C1.Position)
 						end
-						if not byPart0[m.Part0] then
-							byPart0[m.Part0] = {}
-						end
-						table.insert(byPart0[m.Part0], m)
+						addAdj(m.Part0, { Motor = m, To = m.Part1, Forward = true })
+						addAdj(m.Part1, { Motor = m, To = m.Part0, Forward = false })
 					end
 				end
 				local queue = { rootPart }
 				local visited = { [rootPart] = true }
 				local qIdx = 1
 				while qIdx <= #queue do
-					local parentP = queue[qIdx]
+					local curP = queue[qIdx]
 					qIdx = qIdx + 1
-					local joints = byPart0[parentP]
-					if joints then
-						for _, m in ipairs(joints) do
-							local childP = m.Part1
-							if childP and not visited[childP] then
-								visited[childP] = true
-								childP.CFrame = parentP.CFrame * m.C0 * m.C1:Inverse()
-								table.insert(queue, childP)
+					local edges = jointAdj[curP]
+					if edges then
+						for _, e in ipairs(edges) do
+							local nextP = e.To
+							if nextP and not visited[nextP] then
+								visited[nextP] = true
+								if e.Forward then
+									nextP.CFrame = curP.CFrame * e.Motor.C0 * e.Motor.C1:Inverse()
+								else
+									nextP.CFrame = curP.CFrame * e.Motor.C1 * e.Motor.C0:Inverse()
+								end
+								table.insert(queue, nextP)
 							end
 						end
+					end
+				end
+				for _ = 1, 4 do
+					local progressed = false
+					for _, wcRec in ipairs(weldConstraintOffsets) do
+						if wcRec.P0.Parent and wcRec.P1.Parent then
+							if visited[wcRec.P0] and not visited[wcRec.P1] then
+								visited[wcRec.P1] = true
+								wcRec.P1.CFrame = wcRec.P0.CFrame * wcRec.Rel
+								progressed = true
+							elseif visited[wcRec.P1] and not visited[wcRec.P0] then
+								visited[wcRec.P0] = true
+								wcRec.P0.CFrame = wcRec.P1.CFrame * wcRec.Rel:Inverse()
+								progressed = true
+							end
+						end
+					end
+					for _, w in ipairs(cloned:GetDescendants()) do
+						if w:IsA("Weld") and w.Part0 and w.Part1 and w.Part0:IsA("BasePart") and w.Part1:IsA("BasePart") then
+							if visited[w.Part0] and not visited[w.Part1] then
+								visited[w.Part1] = true
+								w.Part1.CFrame = w.Part0.CFrame * w.C0 * w.C1:Inverse()
+								progressed = true
+							elseif visited[w.Part1] and not visited[w.Part0] then
+								visited[w.Part0] = true
+								w.Part0.CFrame = w.Part1.CFrame * w.C1 * w.C0:Inverse()
+								progressed = true
+							end
+						end
+					end
+					if not progressed then
+						break
 					end
 				end
 				if modelOpts.StaticPose == true then
 					for _, p in ipairs(cloned:GetDescendants()) do
 						if p:IsA("BasePart") then
 							p.Anchored = true
+							p.CanCollide = false
+							p.Massless = true
 						end
 					end
 				else
 					rootPart.Anchored = true
-				end
-				for _, accInst in ipairs(cloned:GetChildren()) do
-					if accInst:IsA("Accessory") then
-						local handle = accInst:FindFirstChild("Handle")
-						if handle and handle:IsA("BasePart") then
-							local weld = handle:FindFirstChildOfClass("Weld") or handle:FindFirstChildOfClass("WeldConstraint")
-							if weld and weld:IsA("Weld") and weld.Part0 and weld.Part1 then
-								if weld.Part0 == handle and weld.Part1:IsA("BasePart") then
-									handle.CFrame = weld.Part1.CFrame * weld.C1 * weld.C0:Inverse()
-								elseif weld.Part1 == handle and weld.Part0:IsA("BasePart") then
-									handle.CFrame = weld.Part0.CFrame * weld.C0 * weld.C1:Inverse()
-								end
-							end
-						end
-					end
 				end
 			end
 
@@ -4877,6 +4951,12 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 				hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 				hum.AutoRotate = false
+				if modelOpts.StaticPose == true then
+					hum.PlatformStand = true
+					pcall(function()
+						hum.EvaluateStateMachine = false
+					end)
+				end
 			end
 
 			cloned.Parent = worldModel
@@ -4895,6 +4975,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			end
 
 			applyChamsState()
+			overlayDirty = true
 			renderESPOverlay()
 
 			return cloned
@@ -4908,6 +4989,8 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if not lp then
 				return
 			end
+			local useStatic = (opts.StaticPose == true or opts.AnimationId == false)
+			local useHideWeapons = (opts.HideWeapons == true or useStatic)
 
 			local function applyFallbackUserModel()
 				task.spawn(function()
@@ -4919,7 +5002,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						return
 					end
 					if okM and mdl and (not currentClone or not currentClone.Parent) then
-						preview:SetModel(mdl, { KeepLocalBinding = true, StaticPose = true })
+						preview:SetModel(mdl, { KeepLocalBinding = true, StaticPose = true, HideWeapons = true, AnimationId = false })
 						mdl:Destroy()
 					elseif okM and mdl then
 						mdl:Destroy()
@@ -4941,7 +5024,13 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 					if myToken ~= loadToken or not char.Parent then
 						return
 					end
-					local res = preview:SetModel(char, { KeepLocalBinding = true, IdleOnly = true })
+					local res = preview:SetModel(char, {
+						KeepLocalBinding = true,
+						StaticPose = useStatic,
+						HideWeapons = useHideWeapons,
+						AnimationId = opts.AnimationId,
+						IdleOnly = not useStatic,
+					})
 					if not res then
 						applyFallbackUserModel()
 					end
@@ -4979,6 +5068,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 				camSettings.Yaw = (camSettings.Yaw - delta.X * 0.65) % 360
 				camSettings.Pitch = math.clamp(camSettings.Pitch + delta.Y * 0.35, -35, 45)
 				updateCamera()
+				overlayDirty = true
 			end
 		end))
 
@@ -5004,21 +5094,39 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 			if not State.Visible or not isActuallyVisible(canvas) or canvas.AbsoluteSize.X <= 0 then
 				return
 			end
-			if currentClone and currentTrack and not currentTrack.IsPlaying then
-				pcall(function()
-					currentTrack:Play(0.05)
-				end)
+			local curSize = canvas.AbsoluteSize
+			if curSize ~= lastCanvasSize then
+				lastCanvasSize = curSize
+				overlayDirty = true
+			end
+			local isAnimating = false
+			if currentClone and currentTrack then
+				if not currentTrack.IsPlaying then
+					pcall(function()
+						currentTrack:Play(0.05)
+					end)
+				end
+				isAnimating = true
+				overlayDirty = true
 			end
 			if currentClone and camSettings.AutoRotate and not draggingPreview then
 				camSettings.Yaw = (camSettings.Yaw + dt * camSettings.AutoRotateSpeed) % 360
 				updateCamera()
+				overlayDirty = true
 			end
 			for _, entry in ipairs(chamProxies) do
 				if entry.Source and entry.Source.Parent and entry.Proxy and entry.Proxy.Parent then
-					entry.Proxy.CFrame = entry.IsHead and (entry.Source.CFrame * CFrame.Angles(0, 0, math.rad(90))) or entry.Source.CFrame
+					local srcCF = entry.Source.CFrame
+					if isAnimating or entry.LastSourceCF ~= srcCF then
+						entry.LastSourceCF = srcCF
+						entry.Proxy.CFrame = entry.IsHead and (srcCF * CFrame.Angles(0, 0, math.rad(90))) or srcCF
+					end
 				end
 			end
-			renderESPOverlay()
+			if overlayDirty then
+				overlayDirty = false
+				renderESPOverlay()
+			end
 		end))
 
 		Utilities.Track(canvas.Destroying:Connect(function()
@@ -5026,7 +5134,7 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 		end))
 
 		if opts.Model then
-			preview:SetModel(opts.Model, { AnimationId = opts.AnimationId })
+			preview:SetModel(opts.Model, { StaticPose = opts.StaticPose, HideWeapons = opts.HideWeapons, AnimationId = opts.AnimationId })
 		elseif opts.UseLocalPlayer then
 			preview:UseLocalPlayer(opts.AutoRespawn)
 		else
@@ -5078,7 +5186,7 @@ function WindowModule.Create(opts)
 		end
 		snowBuilt = true
 		local rng = Random.new(20251225)
-		for i = 1, 320 do
+		for i = 1, 90 do
 			local sz = rng:NextInteger(2, 6)
 			local isFrost = (i % 3 == 0)
 			local opacity = rng:NextNumber(0.35, 0.90)
