@@ -1518,9 +1518,9 @@ function Widgets.CreateKeybindBadge(parent, defaultKey, callback, zBase, default
 
 	local function updateBadgeAppearance()
 		if listening then
-			badge.TextColor3 = Theme.Accent
+			badge.TextColor3 = Theme.TextActive
 			badge.BackgroundColor3 = Theme.KeybindHoverBg
-			stroke.Color = Theme.Accent
+			stroke.Color = Theme.RecessedBorderHover
 		elseif badgeHovered then
 			badge.TextColor3 = Theme.TextActive
 			Utilities.Tween(badge, 0.1, { BackgroundColor3 = Theme.KeybindBg })
@@ -6632,7 +6632,7 @@ function WindowModule.Create(opts)
 			end
 		end
 
-		if not gameProcessed then
+		if not Services.UserInputService:GetFocusedTextBox() then
 			for _, kb in ipairs(State.Keybinds) do
 				kb.HandleInputBegan(input)
 			end
