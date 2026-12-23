@@ -110,6 +110,7 @@ local ThemePresets = {
 		ListboxActiveAlpha = 0.78,
 		BorderThickness = 3,
 		WinterFX = false,
+		DarkGrayscaleFX = false,
 	},
 	Winter = {
 		Name = "Winter",
@@ -151,6 +152,49 @@ local ThemePresets = {
 		ListboxActiveAlpha = 0.10,
 		BorderThickness = 3,
 		WinterFX = true,
+		DarkGrayscaleFX = false,
+	},
+	["Dark Grayscale"] = {
+		Name = "Dark Grayscale",
+		WindowBase = Color3.fromHex("141414"),
+		HeaderTop = Color3.fromHex("222222"),
+		HeaderBottom = Color3.fromHex("141414"),
+		SubTabBg = Color3.fromHex("181818"),
+		GroupboxBg = Color3.fromHex("181818"),
+		GroupboxTitleBg = Color3.fromHex("181818"),
+		GroupboxBorder = Color3.fromHex("424242"),
+		RecessedBg = Color3.fromHex("121212"),
+		RecessedBorder = Color3.fromHex("3A3A3A"),
+		RecessedBorderHover = Color3.fromHex("7A7A7A"),
+		HoverBorder = Color3.fromHex("9A9A9A"),
+		Accent = Color3.fromHex("D4D4D4"),
+		AccentTop = Color3.fromHex("E6E6E6"),
+		AccentBottom = Color3.fromHex("8C8C8C"),
+		AccentHighlight = Color3.fromHex("FFFFFF"),
+		TextInactive = Color3.fromHex("8E8E8E"),
+		TextRegular = Color3.fromHex("CCCCCC"),
+		TextActive = Color3.fromHex("FFFFFF"),
+		GlitchCyan = Color3.fromHex("D8D8D8"),
+		PopupShadow = Color3.fromHex("0A0A0A"),
+		KeybindBg = Color3.fromHex("1C1C1C"),
+		KeybindHoverBg = Color3.fromHex("101010"),
+		CheckerA = Color3.fromRGB(58, 58, 58),
+		CheckerB = Color3.fromRGB(28, 28, 28),
+		DropdownBarClosed = Color3.fromRGB(18, 18, 18),
+		WeaponHoverText = Color3.fromHex("E5E5E5"),
+		HolidayRed = Color3.fromHex("D4D4D4"),
+		WindowAlpha = 0.10,
+		HeaderAlpha = 0.18,
+		SubTabAlpha = 0.25,
+		GroupboxAlpha = 0.28,
+		GroupboxTitleAlpha = 0.15,
+		RecessedAlpha = 0.20,
+		PopupAlpha = 0.08,
+		PreviewAlpha = 0.25,
+		ListboxActiveAlpha = 0.22,
+		BorderThickness = 3,
+		WinterFX = false,
+		DarkGrayscaleFX = true,
 	},
 }
 
@@ -231,6 +275,8 @@ function Utilities.ApplyThemePreset(themeName)
 	local key = string.lower(tostring(themeName or "Default"))
 	if key == "winter" then
 		picked = ThemePresets.Winter
+	elseif key == "dark grayscale" or key == "dark_grayscale" or key == "darkgrayscale" then
+		picked = ThemePresets["Dark Grayscale"]
 	end
 	State.ActiveTheme = picked.Name
 	for k, v in pairs(picked) do
@@ -5386,6 +5432,42 @@ function WindowModule.Create(opts)
 		end)
 	end
 
+	local darkGrayscaleImg = Utilities.Create("ImageLabel", {
+		Parent = mainWindow,
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.fromScale(1, 1),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Image = "",
+		ScaleType = Enum.ScaleType.Stretch,
+		ImageTransparency = 0.08,
+		Visible = false,
+		ZIndex = 2,
+	})
+	local darkGrayscaleRequested = false
+	local darkGrayscaleLoaded = false
+	local function ensureDarkGrayscaleImage()
+		if darkGrayscaleLoaded then
+			darkGrayscaleImg.Visible = Theme.DarkGrayscaleFX == true
+			return
+		end
+		if darkGrayscaleRequested then
+			return
+		end
+		darkGrayscaleRequested = true
+		task.spawn(function()
+			local asset = Utilities.LoadRemoteImage(
+				"https://raw.githubusercontent.com/Mrsims0/Ui/main/gig/Gemini_Generated_Image_26c1616f66157666.png",
+				"fatality_dark_grayscale_v1.png"
+			)
+			if asset and darkGrayscaleImg and darkGrayscaleImg.Parent then
+				darkGrayscaleImg.Image = asset
+				darkGrayscaleLoaded = true
+				darkGrayscaleImg.Visible = Theme.DarkGrayscaleFX == true
+			end
+		end)
+	end
+
 	local header = Utilities.Create("Frame", {
 		Parent = mainWindow,
 		Size = UDim2.new(1, 0, 0, Theme.HeaderHeight),
@@ -6412,6 +6494,17 @@ function WindowModule.Create(opts)
 			})
 			ensureSnowParticles()
 			ensureWinterFrostImage()
+			darkGrayscaleImg.Visible = false
+		elseif Theme.DarkGrayscaleFX == true then
+			borderGradient.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0.00, Theme.Accent),
+				ColorSequenceKeypoint.new(0.25, Theme.GroupboxBorder),
+				ColorSequenceKeypoint.new(0.50, Theme.WindowBase),
+				ColorSequenceKeypoint.new(0.75, Theme.AccentTop),
+				ColorSequenceKeypoint.new(1.00, Theme.Accent),
+			})
+			winterFrostImg.Visible = false
+			ensureDarkGrayscaleImage()
 		else
 			borderGradient.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.00, Theme.Accent),
@@ -6421,6 +6514,7 @@ function WindowModule.Create(opts)
 				ColorSequenceKeypoint.new(1.00, Theme.Accent),
 			})
 			winterFrostImg.Visible = false
+			darkGrayscaleImg.Visible = false
 		end
 		frostOverlay.Visible = Theme.WinterFX == true
 		snowBackdrop.Visible = Theme.WinterFX == true and State.Visible == true
@@ -6617,7 +6711,7 @@ end
 
 local API = {
 	Theme = Theme,
-	Themes = { "Default", "Winter" },
+	Themes = { "Default", "Winter", "Dark Grayscale" },
 	Flags = State.Flags,
 	Utilities = {
 		Create = Utilities.Create,
