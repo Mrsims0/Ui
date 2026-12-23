@@ -4643,32 +4643,33 @@ function Widgets.BuildGroupbox(parentColumn, title, options)
 						desc.Transform = CFrame.new()
 					end
 				elseif desc:IsA("BasePart") then
+					local isLimb = (limbCheckSet[desc.Name] == true)
 					local inAcc = (desc:FindFirstAncestorOfClass("Accessory") ~= nil) or (desc:GetAttribute("IsPreviewAccessory") == true)
-					local hasHitboxAttr = (desc:GetAttribute("Hitbox") == true)
+					local hasHitboxAttr = (desc:GetAttribute("Hitbox") == true) and (not isLimb)
 					local isHeadPlaceholder = (desc.Name == "Head" and hasFakeHead and desc.Transparency >= 0.95)
 					local isHiddenUtil = hasHitboxAttr
 						or lowerN == "humanoidrootpart"
-						or lowerN == "col"
-						or string.find(lowerN, "hitbox", 1, true) ~= nil
-						or string.find(lowerN, "headhb", 1, true) ~= nil
-						or string.sub(lowerN, -2) == "hb"
-						or string.find(lowerN, "ragdoll", 1, true) ~= nil
-						or string.find(lowerN, "ring", 1, true) ~= nil
-						or string.find(lowerN, "circle", 1, true) ~= nil
-						or string.find(lowerN, "indicator", 1, true) ~= nil
-						or string.find(lowerN, "shadow", 1, true) ~= nil
-						or desc.Name == "ClientProjectiles"
-						or string.find(lowerN, "bullet", 1, true) ~= nil
-						or desc.Name == "Flash"
-						or desc.Name == "GunVisual"
+						or ((not isLimb) and (lowerN == "col"
+							or string.find(lowerN, "hitbox", 1, true) ~= nil
+							or string.find(lowerN, "headhb", 1, true) ~= nil
+							or string.sub(lowerN, -2) == "hb"
+							or string.find(lowerN, "ragdoll", 1, true) ~= nil
+							or string.find(lowerN, "ring", 1, true) ~= nil
+							or string.find(lowerN, "circle", 1, true) ~= nil
+							or string.find(lowerN, "indicator", 1, true) ~= nil
+							or string.find(lowerN, "shadow", 1, true) ~= nil
+							or desc.Name == "ClientProjectiles"
+							or string.find(lowerN, "bullet", 1, true) ~= nil
+							or desc.Name == "Flash"
+							or desc.Name == "GunVisual"))
 						or isHeadPlaceholder
-						or (desc.Transparency >= 0.85 and (not inAcc) and (not limbCheckSet[desc.Name]))
-					if hasHitboxAttr or string.find(lowerN, "hitbox", 1, true) ~= nil or string.find(lowerN, "headhb", 1, true) ~= nil or lowerN == "col" or (desc.Transparency >= 0.85 and not limbCheckSet[desc.Name] and not inAcc and lowerN ~= "humanoidrootpart") then
+						or (desc.Transparency >= 0.85 and (not inAcc) and (not isLimb))
+					if hasHitboxAttr or ((not isLimb) and (string.find(lowerN, "hitbox", 1, true) ~= nil or string.find(lowerN, "headhb", 1, true) ~= nil or lowerN == "col")) or (desc.Transparency >= 0.85 and not isLimb and not inAcc and lowerN ~= "humanoidrootpart") then
 						desc:Destroy()
 					elseif isHiddenUtil then
 						desc.Transparency = 1
 						desc.LocalTransparencyModifier = 0
-					elseif limbCheckSet[desc.Name] or inAcc then
+					elseif isLimb or inAcc then
 						desc.Transparency = 0
 						desc.LocalTransparencyModifier = 0
 					else
