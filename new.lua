@@ -5434,8 +5434,9 @@ function WindowModule.Create(opts)
 
 	local darkGrayscaleImg = Utilities.Create("ImageLabel", {
 		Parent = mainWindow,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.fromScale(1, 1),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(1.13, 1.14),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Image = "",
